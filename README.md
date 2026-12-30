@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo.svg" alt="すぐやる /suguyaru" width="320">
+</picture>
+
 # すぐやる（/suguyaru）
 
 催促や依頼のメールを渡すと、Claudeがやることを洗い出し、1枚のボードにして、終わるまで一緒に進めるスキルです。ボードのボタンを押すとClaudeに届き、作業の結果がボードに戻ります。
