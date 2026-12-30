@@ -46,7 +46,9 @@ h1 i{font-style:normal;background:#c9302c;color:#fff;border-radius:5px;padding:2
 .state>div{max-width:880px;margin:0 auto;padding:8px 20px 10px}
 .state b{font-size:13px;color:var(--acc)}
 #updated{margin-left:12px;font-size:13px;color:var(--sub)}
-#headline{font-size:17px;line-height:1.5;font-weight:700;text-wrap:pretty}
+#headline{font-size:17px;line-height:1.5;font-weight:700}
+/* スマホの幅で、最後の1文字だけが次の行に落ちないようにする */
+#headline,#summary,.row>details>summary>span:first-child,.kv dd,.log li{text-wrap:pretty}
 h2{font-size:19px;line-height:1.5;margin:0 0 16px}
 main section{margin-top:52px}
 main #s-todo{margin-top:16px}
