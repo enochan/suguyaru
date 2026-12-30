@@ -59,7 +59,7 @@ class Check(unittest.TestCase):
             ("存在しない日付", lambda d: d[T].update(warn="2/30（火）までに返事")),
             ("duee という項目はない（due のことか）", lambda d: d[T].update(duee="2027-01-20")),
             ("linkLable という項目はない", lambda d: d[T].update(linkLable="x")),
-            ("note という項目はない", lambda d: d[B]["about"][2]["links"][0].update(note="x")),
+            ("note という項目はない", lambda d: d[B]["about"][4]["links"][0].update(note="x")),
             ("linkLabel という項目はない", lambda d: d[B]["about"].append({"k": "資料", "link": "https://example.com", "linkLabel": "開く"})),
             ("選択肢にない", lambda d: d[X].update(choice="zzz", status="done")),
             ("選んだもの（choice）がない", lambda d: d[X].update(status="done")),
@@ -84,7 +84,9 @@ class Check(unittest.TestCase):
         T, B = "todos/t01", "board/main"
         for text, change in [
             ("節目が", lambda d: d.update({f"plan/m{i}": {"order": 9 + i, "name": "x", "start": "2027-02-01", "milestone": True} for i in range(5)})),
-            ("名前だけにする", lambda d: d[B]["about"][3]["links"][0].update(label="企画書を開く")),
+            ("名前だけにする", lambda d: d[B]["about"][4]["links"][0].update(label="企画書を開く")),
+            ("概要の「目的」「関連GitHubリポ」が空", lambda d: d[B].update(about=[x for x in d[B]["about"] if x["k"] not in ("目的", "関連GitHubリポ")])),
+            ("概要の「完了条件」が2つある", lambda d: d[B]["about"].append({"k": "完了の条件", "v": "x"})),
             ("期限切れ", lambda d: d[B].update(waits=[{"who": "会場", "what": "返事", "due": "2027-01-04"}])),
             ("今日でない", lambda d: d[B].update(updated="2027-01-11")),
             ("headline が長い", lambda d: d[B].update(headline="あ" * 61)),

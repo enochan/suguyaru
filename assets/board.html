@@ -52,7 +52,7 @@ h1 small::before{content:"";position:absolute;left:-20px;top:50%;height:24px;mar
 #updated{margin-left:12px;font-size:13px;color:#d5e6ed}
 #headline{font-size:18px;line-height:1.5;font-weight:700}
 /* スマホの幅で、最後の1文字だけが次の行に落ちないようにする */
-#headline,#summary,.row>details>summary>span:first-child,.kv dd,.log li{text-wrap:pretty}
+#headline,.row>details>summary>span:first-child,.kv dd,.log li{text-wrap:pretty}
 h2{font-size:19px;line-height:1.5;margin:0 0 16px}
 main section{margin-top:52px}
 main #s-todo{margin-top:20px}
@@ -128,6 +128,8 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .kv dt{color:var(--sub);font-size:15px}
 .lk{list-style:"・";padding-left:1em}.lk li{padding:0}
 .kv small{color:var(--sub);font-size:14px}
+.kv .none{color:var(--sub)}
+.memos>*+*{margin-top:8px}.memos b{display:block;color:var(--sub);font-size:14px;font-weight:400}
 .ok{display:inline-flex;flex:none;align-items:center;gap:4px;margin-right:7px;padding:0 7px;border-radius:5px;background:var(--fin);color:var(--fin-ink);font-size:12px;font-weight:700;line-height:20px}
 .g{display:grid;grid-template-columns:210px minmax(0,1fr);gap:0 14px;align-items:center;border-top:1px solid var(--line)}
 .g:first-child{border:0}
@@ -225,7 +227,7 @@ main section *{scroll-margin-top:var(--hd)}
 <main>
   <p class="off" id="off" role="status" hidden></p>
   <section id="s-todo"><div class="hd"><h2>やること</h2><button type="button" class="txt" id="shut" disabled>すべて閉じる</button></div><p class="sub" id="none" hidden></p><div id="todos"></div><div id="waits" class="p pw"></div><div id="unknowns" class="p pw"></div><div id="past"></div></section>
-  <section id="s-about"><h2>概要</h2><p id="summary"></p><dl class="kv" id="about" style="margin-top:14px"></dl></section>
+  <section id="s-about"><h2>概要</h2><dl class="kv" id="about"></dl></section>
   <section id="s-plan"><h2>段取り</h2><div id="plan"></div></section>
   <div id="extras"></div>
   <section id="s-log"><h2>作業記録</h2><ul class="log" id="log"></ul><details class="more" id="logMore"><summary>以前の記録</summary><ul class="log" id="logOld"></ul></details></section>
@@ -649,13 +651,27 @@ function paintUnknowns(){
 const refs=x=>[...(x.link?[{link:x.link,label:(x.linkLabel||x.v||x.link).replace(/を(開く|見る)$/,'')}]:[]),...arr(x.links)];
 const said=x=>refs(x).some(l=>l.label===x.v)?'':x.v||'';
 const kv=(box,l)=>box.replaceChildren(...arr(l).map(x=>{const r=refs(x);return el('div','',el('dt','',x.k),el('dd','',said(x),r.length?el('ul','lk',...r.map(l=>el('li','',link(l.link,l.label)))):''))}));
+// 概要は7つの項目に固定し、ほかはすべて備考にまとめる。項目は scripts/rules.py と同じにする（試験で見比べる）
+const ABOUT=['目的','完了条件','期限','成果物','関連資料URL','関連Slackチャンネル','関連GitHubリポ'];
+// 前の版で作ったボードの項目名
+const ONCE={'完了の条件':'完了条件','資料':'関連資料URL','関連資料':'関連資料URL','関連チャンネル':'関連Slackチャンネル'};
+function about(){
+  const l=arr(board.about).map(x=>({...x,k:ONCE[x.k]||x.k}));
+  const main=ABOUT.map(k=>{const m=l.filter(x=>x.k===k);return{k,v:m.map(said).filter(Boolean).join('\n'),links:m.flatMap(refs)}});
+  return{main,memo:l.filter(x=>!ABOUT.includes(x.k))};
+}
+function paintAbout(){
+  const{main,memo}=about(),body=x=>{const r=refs(x);return[said(x),r.length?el('ul','lk',...r.map(l=>el('li','',link(l.link,l.label)))):'']};
+  const row=(k,...c)=>el('div','',el('dt','',k),el('dd','',...c));
+  const notes=[board.summary?el('p','',board.summary):'',...memo.map(x=>el('div','',el('b','',x.k),...body(x)))].filter(Boolean);
+  $('about').replaceChildren(...main.map(x=>row(x.k,...(x.v||x.links.length?body(x):[el('span','none','未記入')]))),notes.length?row('備考',el('div','memos',...notes)):'');
+}
 const okMark=()=>{const m=el('span','','✓');m.setAttribute('aria-hidden','true');return el('span','ok',m,'済')};
 function paintBoard(){
   const b=board;$('name').textContent=$('name').title=b.name||'';$('headline').textContent=b.headline||'';
   $('updated').textContent=[b.updated?(num(b.updated)==null?b.updated:mdw(num(b.updated)))+'更新':''].filter(Boolean).join('　');
-  kv($('about'),b.about);
+  paintAbout();
   $('waits').replaceChildren(...(arr(b.waits).length?[title3('待ち','相手からの返事'),el('dl','kv',...arr(b.waits).map(w=>el('div','',el('dt','',w.who),el('dd','',w.what,' ',el('small','',dueEl(w.due))))))]:[]));
-  $('summary').textContent=b.summary||'';
   $('extras').replaceChildren(...arr(b.extras).map((x,i)=>{const d=el('dl','kv');kv(d,x.rows);const s=el('section','',el('h2','',x.t),x.lead?el('p','sub',x.lead):'',d);s.id='s-x'+i;return s}));
   nav();
 }
@@ -713,7 +729,8 @@ function handoff(){
     '- 「まだ分からないこと」は推測で埋めず、確認先に聞く手順にしてください。',
     '- メールやメッセージの送信、公開、人を招く予定の作成は、本人が行います。下書きまでを手伝ってください。');
   sec('いまの状況',[b.headline||'',b.updated?`（${day(b.updated)}時点）`:''].filter(Boolean));
-  sec('概要',[...(b.summary?[b.summary,'']:[]),...arr(b.about).map(item)]);
+  const ab=about(),memos=[...(b.summary?['- '+in1(b.summary)]:[]),...ab.memo.map(item)];
+  sec('概要',[...ab.main.map(x=>x.v||x.links.length?item(x):`- **${x.k}**：未記入`),...(memos.length?['','### 備考','',...memos]:[])]);
   const next=[];
   rest.forEach(([,d,p,path],i)=>{
     if(!i||rest[i-1][2]!==p)next.push(...(i?['']:[]),`### P${p} ${T.p[p]}`);

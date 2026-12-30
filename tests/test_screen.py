@@ -4,7 +4,7 @@ import base64, concurrent.futures, contextlib, copy, html, http.server, io, json
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.dont_write_bytecode = True
-import board, days
+import board, days, rules
 
 SAMPLE = json.loads((ROOT / "references" / "sample-board.json").read_text(encoding="utf-8"))
 PLACES = [os.environ.get("CHROME"), *map(shutil.which, ("google-chrome", "chromium", "chrome", "msedge")),
@@ -122,7 +122,11 @@ CASES = {
     "届かない理由で文が変わる": ("const o=[];for(const s of ['no_session','writers_only','off','available']){CM.canSendToClaude=async()=>s;document.dispatchEvent(new Event('visibilitychange'));await W(100);o.push($i('off').hidden?'':$i('off').textContent)}return{違う:new Set(o).size,つながれば消える:o[3]==='',記録:G('prefs/link').state}", OK, {"違う": 4, "つながれば消える": True, "記録": "available"}, None),
     "使い方は初めて開いたときに出る": ("await W(300);return{出た:G0,閉じた:!$i('guide').open,記録:G('prefs/main').guideSeen}", GUIDE, {"出た": True, "閉じた": True, "記録": True}, None),
     "使い方は2回目からは出ない": ("return G0", GUIDE, False, edit("prefs/main", guideSeen=True)),
-    "リンクは名前だけの箇条書き": ("return[...document.querySelectorAll('#about .lk')].map(u=>[...u.children].map(l=>l.textContent))", OK, [["#公開講座-準備", "#会場-予約"], ["企画書"]], None),
+    "リンクは名前だけの箇条書き": ("return[...document.querySelectorAll('#about .lk')].map(u=>[...u.children].map(l=>l.textContent))", OK, [["企画書"], ["#公開講座-準備", "#会場-予約"]], None),
+    "概要は7つの項目と備考になる": ("return[...document.querySelectorAll('#about>div>dt')].map(x=>x.textContent)", OK, [*rules.ABOUT, "備考"], None),
+    "前の版のボードも、7つの項目と備考に分かれる": ("let g;DL.save=async x=>{g=x;return{status:'saved'}};$i('hand').click();await W(200);const o=Object.fromEntries([...document.querySelectorAll('#about>div')].map(d=>[d.firstChild.textContent,d.lastChild.textContent]));return{...o,資料:g.data.includes('**期限**：未記入')&&/### 備考\\n\\n- 背景\\n- \\*\\*版\\*\\*：1.0/.test(g.data)}", OK,
+                            {"目的": "未記入", "完了条件": "公開する", "期限": "未記入", "成果物": "未記入", "関連資料URL": "企画書手順書", "関連Slackチャンネル": "#準備", "関連GitHubリポ": "未記入", "備考": "背景版1.0", "資料": True},
+                            edit("board/main", summary="背景", about=[{"k": "版", "v": "1.0"}, {"k": "完了の条件", "v": "公開する"}, {"k": "資料", "links": [{"label": "企画書", "link": "https://example.com/a"}]}, {"k": "資料", "links": [{"label": "手順書", "link": "https://example.com/b"}]}, {"k": "関連チャンネル", "links": [{"label": "#準備", "link": "https://example.com/c"}]}])),
     "やることと段の見出しが上に残り、次の段で入れ替わる": ("document.querySelectorAll('#s-todo details').forEach(d=>d.open=true);const top=document.querySelector('.top'),hd=document.querySelector('.hd'),o=[];for(const g of document.querySelectorAll('#todos .p')){if(g.hidden)continue;const h=g.firstChild;scrollTo({top:scrollY+g.getBoundingClientRect().bottom-400,behavior:'instant'});await W(100);const a=top.getBoundingClientRect().bottom,b=hd.getBoundingClientRect(),c=h.getBoundingClientRect(),x=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);o.push([h.firstChild.textContent,g.getBoundingClientRect().top<a,Math.abs(b.top-a)<=2,Math.abs(c.top-b.bottom)<=2,h.contains(x)])}return o",
                             OK, [["P0", True, True, True, True], ["P1", True, True, True, True], ["P2", True, True, True, True]], None),
     "どの節の見出しも上に残り、次の節で入れ替わる": ("const pad=document.createElement('div');pad.style.height='1200px';document.querySelector('main').append(pad);const top=document.querySelector('.top'),o=[];for(const q of document.querySelectorAll('main section')){if(q.id==='s-todo')continue;const h=q.querySelector('h2');q.style.minHeight='500px';scrollTo({top:scrollY+q.getBoundingClientRect().top-60,behavior:'instant'});await W(100);const a=top.getBoundingClientRect().bottom,c=h.getBoundingClientRect(),x=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);o.push([h.textContent,q.getBoundingClientRect().top<a,Math.abs(c.top-a)<=2,x===h])}return o",

@@ -22,6 +22,10 @@ LIST = {
     "decisions": {"options": ("id label", "text rec"), "axis": str},
     "log/main": {"items": ("at text", "")},
 }
+# 概要の固定の項目。board.html の ABOUT と同じにする（試験で見比べる）。これ以外の k は画面で「備考」にまとまる
+ABOUT = ("目的", "完了条件", "期限", "成果物", "関連資料URL", "関連Slackチャンネル", "関連GitHubリポ")
+# 前の版で作ったボードの項目名。画面では新しい名前で出る
+ONCE = {"完了の条件": "完了条件", "資料": "関連資料URL", "関連資料": "関連資料URL", "関連チャンネル": "関連Slackチャンネル"}
 SUB = {"links": ("label link", ""), "rows": ("k", "v links")}
 HEAD = {"todos": "title", "decisions": "title", "unknowns": "title", "plan": "name"}
 SKIP = ("drafts/", "inbox/", "prefs/")
@@ -113,7 +117,7 @@ def check(data, today=None):
         return err, warn  # 形が違うと、この先は確かめられない
 
     main = data.get("board/main", {})
-    for k in ("name", "headline", "updated", "summary", "about"):
+    for k in ("name", "headline", "updated", "about"):
         if not main.get(k):
             err.append(f"board/main: {k} がない")
     if "log/main" not in data:
@@ -132,6 +136,13 @@ def check(data, today=None):
             err.append(f"board/main waits[{i}]: due は実在する日付を YYYY-MM-DD で書く")
         elif due and due < today:
             warn.append(f"待っている返事「{w['what']}」が期限切れ。来ていれば外し、来ていなければ催促をやることに足す")
+    have = [ONCE.get(x["k"], x["k"]) for x in main.get("about", []) if x.get("v") or x.get("links")]
+    lack = [k for k in ABOUT if k not in have]
+    if lack:
+        warn.append(f"概要の「{'」「'.join(lack)}」が空で、「未記入」と出る。材料から書き、ないと分かっているものは「なし」と書く。分からないものは unknowns に入れる")
+    for k in ABOUT:
+        if have.count(k) > 1:
+            warn.append(f"概要の「{k}」が{have.count(k)}つある。1つにまとめる")
     for x in main.get("about", []) + [r for e in main.get("extras", []) for r in e["rows"]]:
         for l in x.get("links", []):
             if re.search(r"を(開く|見る)$", l["label"]):
