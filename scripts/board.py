@@ -109,6 +109,7 @@ def main():
         data = sync.load(first)
         if isinstance(data, dict) and "docs" in data:
             data = sync.plain(data)
+        data = rules.modern(data)
         err, warn = rules.check(data, today)
         sync.tell(err, warn)
         if err:

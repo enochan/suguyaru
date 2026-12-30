@@ -4,7 +4,7 @@ import datetime, html, json, os, pathlib, re
 import days, rules
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-COLL = ("board", "todos", "decisions", "unknowns", "plan", "log", "inbox")
+COLL = ("board", "todos", "decisions", "waits", "unknowns", "plan", "log", "inbox")
 CAPS = {"comments": {}, "downloads": True, "assets": {}, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}
 BATCH = 50  # db_write_files が1回に受け付ける数
 
@@ -29,13 +29,19 @@ UNKNOWN = "不明"
 
 # 押された内容ごとに、見直す所
 FIX = {
-    "done": "次のやること、相手に送ったなら waits、終わった plan の done。verify が付いていれば実物を見る",
+    "done": "次のやること、相手に送ったなら waits に待つ返事を足す、終わった plan の done。verify が付いていれば実物を見る",
     "reopen": "戻した理由に合わせて how と plan の done",
     "decide": "決定で変わる todos（文面も）・about・summary・plan・waits・unknowns。相手に聞く、断る、知らせることは todos に足す",
     "ask": "reply に、その場で手が動く答え",
     "request": "頼まれた下書きや入力をして、link と reply、題（「内容を見て送る」など）",
 }
-WORD = {"done": "できた", "reopen": "未完了に戻した", "decide": "決めた", "ask": "質問・報告", "request": "依頼"}
+# 待っている返事（waits/…）で押されたとき
+WAIT = {
+    "answer": "返事の中身で決まった次のやることを todos か decisions に足す（なければ、いらない理由）。関係する todos・unknowns・plan・about も直し、reply に「次は何をするか」を書く。答えが足りなければ done を false に戻し、聞き直すことを reply に書く",
+    "reopen": "待ち続ける期限（due）と、返事を受けて足した todos",
+    "request": "催促を todos に足して文面か下書きを付け、due を直し、どこにあるかを reply に書く",
+}
+WORD = {"answer": "返事が来た", "done": "できた", "reopen": "未完了に戻した", "decide": "決めた", "ask": "質問・報告", "request": "依頼"}
 OWN = ("threadId", "doneAt", "decidedAt")  # ボードかこのコードが書く項目
 
 
@@ -72,6 +78,11 @@ def save(path, data):
 
 def plain(state):
     """state.json（版つき）を、点検や控えに使う「パス：中身」に戻す"""
+    return rules.modern(raw(state))
+
+
+def raw(state):
+    """読んだままの「パス：中身」"""
     return {p: x["data"] for p, x in state["docs"].items() if not p.startswith(rules.SKIP)}
 
 
@@ -118,7 +129,7 @@ def show_intake(data):
 # ---- 作る ----
 
 def start(board, given, out, today, sample):
-    data = load(board)
+    data = rules.modern(load(board))
     if not sample:
         if not given:
             raise Stop("--intake intake.json が要る（見本なら --sample）")
@@ -134,9 +145,9 @@ def start(board, given, out, today, sample):
     if isinstance(data, dict):
         for p, d in data.items():
             if isinstance(d, dict):
-                if p.startswith(("todos/", "decisions/")):
+                if p.startswith(("todos/", "decisions/", "waits/")):
                     d.setdefault("status", "open")
-                if p.startswith("todos/"):
+                if p.startswith(("todos/", "waits/")):
                     d.setdefault("done", False)
                 if p.startswith("unknowns/"):
                     d.setdefault("resolved", False)
@@ -156,7 +167,7 @@ def start(board, given, out, today, sample):
     print(f"ページ：{out / 'index.html'}")
     print("宣言：" + json.dumps(CAPS))
     batches(out, [("set", p, d, None) for p, d in data.items()])
-    print(f"書いたあと：7つの集まりを読み、pull に --same \"{out / 'board.json'}\" を付けて確かめる")
+    print(f"書いたあと：8つの集まりを読み、pull に --same \"{out / 'board.json'}\" を付けて確かめる")
     return 0
 
 
@@ -224,7 +235,8 @@ def pull(folder, pairs, today, retry, same, base=""):
     data = plain(state)
     if same:
         want = load(same)
-        bad = [p for p in {**want, **data} if want.get(p) != data.get(p)]
+        now = raw(state)
+        bad = [p for p in {**want, **now} if want.get(p) != now.get(p)]
         if bad:
             raise Stop("書いたものと違う：" + "、".join(sorted(bad)))
         print(f"書いたとおり（{len(want)}件）")
@@ -261,8 +273,9 @@ def overview(data, today):
         return f"（{days.show(d)}まで{'・期限切れ' if d < today else ''}）" if d else ""
 
     print(f"# {m.get('name', '')}（今日は{days.show(today)}）\nいまの状況：{m.get('headline', '')}")
-    for w in m.get("waits") or []:
-        print(f"待ち：{w.get('who')}｜{w.get('what')}{by(w.get('due'))}")
+    for p, w in data.items():
+        if p.startswith("waits/") and not w.get("done"):
+            print(f"待ち {p}｜{w.get('who')}｜{w.get('what')}{by(w.get('due'))}")
     live = [(rules.level(d, today), d.get("order") or 0, p, d) for p, d in data.items() if p.startswith(("todos/", "decisions/")) and not rules.finished(p, d)]
     for lv, _, p, d in sorted(live, key=lambda x: x[:3]):
         print(f"P{lv} {p}｜{d.get('kind') or ('判断' if p[0] == 'd' else '')}｜{d.get('title')}{by(d.get('due'))}")
@@ -273,20 +286,29 @@ def overview(data, today):
             print(f"段取り {p}｜{d.get('name')}：{d.get('start')}〜{d.get('end') or d.get('start')}")
 
 
+ENDS = ("done", "answer", "reopen", "decide")
+
+
+def key(d):
+    """同じボタンとみなす名前。戻したときは、もとの「できた」「返事が来た」と同じにする"""
+    k = d.get("kind")
+    return k if k != "reopen" else "answer" if str(d.get("path")).startswith("waits/") else "done"
+
+
 def inbox(state, new):
     print(f"\n## 届いた内容（まだ反映していない{len(new)}件）")
     paths = list(dict.fromkeys(d.get("path") for _, d in new))
     for p in paths:
         mine = [(i, d) for i, d in new if d.get("path") == p]
         doc = state["docs"].get(p, {}).get("data")
-        print(f"\n### {p}｜{doc.get('title') if doc else 'もうない項目'}")
+        print(f"\n### {p}｜{doc.get('title') or doc.get('what') if doc else 'もうない項目'}")
         if doc and doc.get("threadId"):
             print(f"返信先のスレッド：{doc['threadId']}")
         # 同じボタンの押し直しは、最後の1回だけが有効
-        last = {("done" if d.get("kind") == "reopen" else d.get("kind")): i for i, d in mine}
+        last = {key(d): i for i, d in mine}
         for i, d in mine:
             k = d.get("kind")
-            void = k in ("done", "reopen", "decide") and last["done" if k == "reopen" else k] != i
+            void = k in ENDS and last[key(d)] != i
             print(f"- {WORD.get(k, k)}{'（あとで押し直し）' if void else ''}{'（Claudeに届いていなかった）' if d.get('state') == 'saved' else ''}：{d.get('text')}")
             for a in d.get("files") or []:
                 for x in a.get("items") or []:
@@ -294,7 +316,7 @@ def inbox(state, new):
                 if a.get("skip"):
                     print(f"  添付のうち渡せなかったもの｜{'、'.join(a['skip'])}")
         for k in dict.fromkeys(d.get("kind") for i, d in mine if i in last.values()):
-            print(f"  見直す所（{WORD.get(k, k)}）：{FIX.get(k, '')}")
+            print(f"  見直す所（{WORD.get(k, k)}）：{(WAIT.get(k) if p.startswith('waits/') else None) or FIX.get(k, '')}")
     if any(d.get("files") for _, d in new):
         print("\n添付は、右端の番号を read_asset に渡して読んでから反映する（publish.md の「添付を読む」）")
 
@@ -313,7 +335,7 @@ def apply(folder, today):
     strange = [i for i in seen if f"inbox/{i}" not in docs_]
     if strange:
         raise Stop(f"seen にない番号がある：{'、'.join(strange)}")
-    before = plain(state)
+    before, was = plain(state), raw(state)  # before は、前の版の waits を1件ずつに分けたもの
     after = json.loads(json.dumps(before))
     diff, drop = {}, []
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -323,7 +345,8 @@ def apply(folder, today):
         if d is None:
             if path not in before or path.partition("/")[0] not in rules.HEAD:
                 raise Stop(f"{path} は消せない")
-            drop.append(path)
+            if path in docs_:
+                drop.append(path)
             del after[path]
             continue
         if not isinstance(d, dict) or any(k in OWN for k in d):
@@ -336,7 +359,7 @@ def apply(folder, today):
     for path in list(diff) + [p for p in todo if p in after and p not in diff]:
         d, old = diff.setdefault(path, {}), before.get(path)
         full = {**(old or {}), **d}
-        if path.startswith("todos/"):
+        if path.startswith(("todos/", "waits/")):
             if old is None:
                 full["done"] = d.setdefault("done", False)
             if d.get("done") and not (old or {}).get("done"):
@@ -349,7 +372,7 @@ def apply(folder, today):
         asked = "\n".join(x.get("text", "") for x in todo.get(path, []) if x.get("kind") == "request")
         if asked and "asks" not in d and (d.get("reply") or d.get("link")):
             d["asks"] = [a for a in full.get("asks") or [] if a["text"] not in asked]
-        if path.startswith(("todos/", "decisions/")) and "status" not in d:
+        if path.startswith(("todos/", "decisions/", "waits/")) and "status" not in d:
             if d.get("reply"):
                 d["status"] = "waiting"
             elif path in todo or d.get("done") or d.get("choice") or old is None:
@@ -359,9 +382,14 @@ def apply(folder, today):
         diff.setdefault("board/main", {})["updated"] = today.isoformat()
     if log:
         diff["log/main"] = {"items": (before.get("log/main", {}).get("items") or []) + [{"at": f"{today.month}/{today.day}", "text": t} for t in log]}
+    if "waits" in was["board/main"]:
+        diff.setdefault("board/main", {})["waits"] = None
+        for path in before:
+            if path not in was and path in after:
+                diff[path] = {**before[path], **diff.get(path, {})}
     ops = []
     for path, d in diff.items():
-        old = before.get(path)
+        old = was.get(path)
         d = {k: v for k, v in d.items() if (old or {}).get(k) != v}  # 変わる項目だけを書く
         if not d:
             continue
@@ -378,6 +406,10 @@ def apply(folder, today):
         warn.append(f"いまの状況は「{before['board/main'].get('headline')}」のままでよいか")
     if big and not log:
         warn.append("作業記録（log）が空")
+    got = [p for p, l in todo.items() if p.startswith("waits/") and l[-1].get("kind") == "answer"]
+    if got and not any(p.startswith(("todos/", "decisions/")) and d for p, d in sets.items()):
+        warn.append(f"{'、'.join(got)}: 返事が来たのに、やることも判断も足していない。次にすることがないなら、そう reply に書く")
+    warn += [f"{p}: 返事を受けて、次に何をするかの reply がない" for p in got if not sets.get(p, {}).get("reply")]
     for path, l in todo.items():
         if any(x.get("kind") in ("ask", "request") for x in l) and path in after and not any(k in sets.get(path, {}) for k in ("reply", "link", "how", "copies")):
             warn.append(f"{path}: 聞かれたこと、頼まれたことに、ボード上の返答がない")

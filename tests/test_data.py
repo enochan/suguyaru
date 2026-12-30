@@ -64,6 +64,8 @@ class Check(unittest.TestCase):
             ("選択肢にない", lambda d: d[X].update(choice="zzz", status="done")),
             ("選んだもの（choice）がない", lambda d: d[X].update(status="done")),
             ("reply が空", lambda d: d[T].update(done=True, status="waiting")),
+            ("who がない", lambda d: d["waits/w01"].pop("who")),
+            ("waits という項目はない", lambda d: d[B].update(waits=[])),
             ("今日より先", lambda d: d[B].update(updated="2027-02-01")),
             ("文字コード", lambda d: d[T].update(title="\\u4f1a場に電話する")),
             ("実在する日付", lambda d: d[T].update(due="2027-02-30")),
@@ -87,7 +89,8 @@ class Check(unittest.TestCase):
             ("名前だけにする", lambda d: d[B]["about"][4]["links"][0].update(label="企画書を開く")),
             ("概要の「目的」「関連GitHubリポ」が空", lambda d: d[B].update(about=[x for x in d[B]["about"] if x["k"] not in ("目的", "関連GitHubリポ")])),
             ("概要の「完了条件」が2つある", lambda d: d[B]["about"].append({"k": "完了の条件", "v": "x"})),
-            ("期限切れ", lambda d: d[B].update(waits=[{"who": "会場", "what": "返事", "due": "2027-01-04"}])),
+            ("期限切れ", lambda d: d["waits/w01"].update(due="2027-01-04")),
+            ("来たあとにすること", lambda d: d["waits/w01"].pop("next")),
             ("今日でない", lambda d: d[B].update(updated="2027-01-11")),
             ("headline が長い", lambda d: d[B].update(headline="あ" * 61)),
             ("動詞で終わっていない", lambda d: d[T].update(title="会場への電話の件")),
@@ -208,7 +211,7 @@ class RoundTrip(unittest.TestCase):
         self.assertIn("（Claudeに届いていなかった）", out)
         self.assertIn("返信先のスレッド：T1", out)
         code, out = c.patch(set={"todos/t03": {"link": "https://example.com/draft", "linkLabel": "下書き"}, "todos/t09": {"order": 9, "title": "講師に連絡する", "kind": "連絡", "due": "2027-01-15", "how": ["送る"]},
-                                 "board/main": {"headline": "オンラインで開くと決まりました", "waits": []}, "unknowns/ask-role": None}, log=["オンラインに決まった"])
+                                 "board/main": {"headline": "オンラインで開くと決まりました"}, "waits/w01": None, "unknowns/ask-role": None}, log=["オンラインに決まった"])
         self.assertEqual(code, 0, out)
         c.write(out)
         self.assertEqual((c["todos/t01"]["status"], c["decisions/d01"]["status"], c["todos/t03"]["status"]), ("done", "done", "open"))
@@ -225,6 +228,37 @@ class RoundTrip(unittest.TestCase):
         code, out = self.c.patch(set={"todos/t01": {"reply": "窓口は15時までです。"}})
         self.c.write(out)
         self.assertEqual(self.c["todos/t01"]["status"], "waiting")
+
+    def test_返事が来たら_次のやることを足すよう促す(self):
+        c = self.c
+        c.press("1", "waits/w01", "answer", "【返事が来た】取れた", done=True)
+        c.press("2", "waits/w01", "reopen", "【返事待ちに戻した】", done=False)
+        c.press("3", "waits/w01", "answer", "【返事が来た】やはり取れた", done=True)
+        out = c.pull()[1]
+        self.assertEqual(out.count("（あとで押し直し）"), 2)
+        self.assertIn("見直す所（返事が来た）：返事の中身で決まった次のやること", out)
+        out = c.patch()[1]
+        for t in ("やることも判断も足していない", "次に何をするかの reply がない"):
+            self.assertIn(t, out)
+        code, out = c.patch(set={"waits/w01": {"reply": "次は案内を仕上げます。"}, "todos/t09": {"order": 9, "title": "案内を仕上げる", "kind": "作業", "due": "2027-01-15", "how": ["直す"]}, "board/main": {"headline": "会場が取れました"}}, log=["会場が取れた"])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("reply がない", out)
+        c.write(out)
+        self.assertEqual((c["waits/w01"]["status"], c["waits/w01"]["done"], c["inbox/3"]["state"]), ("waiting", True, "done"))
+
+    def test_前の版の待っている返事は_次に直すときに移る(self):
+        c = self.c
+        del c.docs["waits/w01"]
+        c["board/main"]["waits"] = [{"who": "会場", "what": "可否", "due": "2027-01-14"}, {"who": "講師", "what": "録画の許可"}]
+        self.assertIn("待ち waits/w02｜講師", c.pull()[1])
+        code, out = c.patch(set={"waits/w01": None, "waits/w02": {"next": "録画の準備をする"}})
+        self.assertEqual(code, 0, out)
+        c.write(out)
+        self.assertNotIn("waits", c["board/main"])
+        self.assertNotIn("waits/w01", c.docs)
+        self.assertEqual(c["waits/w02"], {"order": 2, "done": False, "status": "open", "who": "講師", "what": "録画の許可", "next": "録画の準備をする"})
+        c.pull()
+        self.assertIn("変わる所はない", c.patch()[1])
 
     def test_添付の番号と渡せなかったものを並べる(self):
         self.c.press("1", "todos/t01", "ask", "【質問・報告】\n添付：資料.zip", files=[{"name": "資料.zip", "items": [{"id": "abc123", "name": "資料.zip の中身.txt", "type": "text/plain"}], "skip": ["表.xlsx（渡せない形式）"]}])
