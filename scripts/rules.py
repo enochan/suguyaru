@@ -8,22 +8,23 @@ KINDS = ("連絡", "作業", "確認")
 BOTH = "order title due p status done reply replyLink replyLinkLabel threadId"
 # 使える項目。ここにないものは画面に出ないので、打ち間違いとして止める
 KEYS = {
-    "board/main": "name headline updated waits summary about extras",
+    "board/main": "name headline updated summary about extras",
     "log/main": "items",
     "todos": BOTH + " kind who warn how copies checks link linkLabel asks verify doneAt",
     "decisions": BOTH + " body axis options why choice note decidedAt",
+    "waits": "order who what due next link linkLabel done doneAt status reply replyLink replyLinkLabel threadId",
     "unknowns": "order title text who due resolved",
     "plan": "order name start end who mine maybe done note milestone",
 }
 # 並びの項目。str は文字だけの並び、組は（要る項目, なくてもよい項目）
 LIST = {
-    "board/main": {"waits": ("who what", "due"), "about": ("k", "v links"), "extras": ("t rows", "lead")},
+    "board/main": {"about": ("k", "v links"), "extras": ("t rows", "lead")},
     "todos": {"how": str, "checks": str, "copies": ("k v", ""), "asks": ("label text", "")},
     "decisions": {"options": ("id label", "text rec"), "axis": str},
     "log/main": {"items": ("at text", "")},
 }
 SUB = {"links": ("label link", ""), "rows": ("k", "v links")}
-HEAD = {"todos": "title", "decisions": "title", "unknowns": "title", "plan": "name"}
+HEAD = {"todos": "title", "decisions": "title", "waits": "what", "unknowns": "title", "plan": "name"}
 SKIP = ("drafts/", "inbox/", "prefs/")
 
 
@@ -81,9 +82,24 @@ def level(d, today):
 
 
 def finished(path, d):
-    if path.startswith("todos/"):
+    if path.startswith(("todos/", "waits/")):
         return bool(d.get("done"))
     return d.get("status") == "done" or d.get("status") == "waiting" and bool(d.get("choice"))
+
+
+def modern(data):
+    """前の版の board/main の waits を、1件ずつの waits/w01 … に移した写しを返す"""
+    old = data.get("board/main") if isinstance(data, dict) else None
+    if not isinstance(old, dict) or not isinstance(old.get("waits"), list):
+        return data
+    out = {**data, "board/main": {k: v for k, v in old.items() if k != "waits"}}
+    n = 0
+    for w in old["waits"]:
+        n += 1
+        while f"waits/w{n:02}" in data:
+            n += 1
+        out[f"waits/w{n:02}"] = {"order": n, "done": False, "status": "open", **w} if isinstance(w, dict) else w
+    return out
 
 
 def check(data, today=None):
@@ -126,12 +142,6 @@ def check(data, today=None):
     head = main.get("headline", "")
     if len(head) > 60 or head.count("。") > 1:
         warn.append(f"board/main: headline が長い（{len(head)}字）。1文で言い切る")
-    for i, w in enumerate(main.get("waits", [])):
-        due = days.parse(w.get("due"))
-        if w.get("due") and not due:
-            err.append(f"board/main waits[{i}]: due は実在する日付を YYYY-MM-DD で書く")
-        elif due and due < today:
-            warn.append(f"待っている返事「{w['what']}」が期限切れ。来ていれば外し、来ていなければ催促をやることに足す")
     for x in main.get("about", []) + [r for e in main.get("extras", []) for r in e["rows"]]:
         for l in x.get("links", []):
             if re.search(r"を(開く|見る)$", l["label"]):
@@ -146,13 +156,23 @@ def check(data, today=None):
             err.append(f"{path}: {HEAD[c]} がない")
         if isinstance(d.get("order"), bool) or not isinstance(d.get("order"), (int, float)):
             err.append(f"{path}: order（数字）がない")
-        if c in ("todos", "decisions"):
+        if c in ("todos", "decisions", "waits"):
             if d.get("status", "open") not in STATUS:
                 err.append(f"{path}: status は {' / '.join(STATUS)} のどれか")
             if "p" in d and (isinstance(d["p"], bool) or d["p"] not in (0, 1, 2)):
                 err.append(f"{path}: p は 0・1・2 の数字")
             if d.get("status") == "waiting" and not d.get("reply"):
                 err.append(f"{path}: 「返答あり」（waiting）なのに reply が空")
+        if c == "waits":
+            if not d.get("who"):
+                err.append(f"{path}: who がない")
+            if not d.get("done"):
+                due = days.parse(d.get("due"))
+                if due and due < today:
+                    warn.append(f"{path}: 待っている返事「{d.get('what')}」が期限切れ。来ていれば done を true にし、来ていなければ催促をやることに足す")
+                if not d.get("next"):
+                    warn.append(f"{path}: 返事が来たあとにすること（next）が空")
+        if c in ("todos", "decisions"):
             if len(d.get("asks", [])) > 2:
                 warn.append(f"{path}: Claudeに頼むボタンは2個までにする")
             if not finished(path, d):
