@@ -290,6 +290,77 @@ class RoundTrip(unittest.TestCase):
         c.pull()
         self.assertIn("変わる所はない", c.patch()[1])
 
+    def old(self):
+        """0.3.0までのスキルで作ったボードにする"""
+        c = self.c
+        del c.docs["waits/w01"], c.docs["prefs/page"]
+        c["board/main"]["waits"] = [{"who": "会場", "what": "可否", "due": "2027-01-14"}, {"who": "講師", "what": "録画の許可"}]
+        return c
+
+    def test_画面が新しければ_入れ替えを勧めない(self):
+        out = self.c.pull()[1]
+        self.assertNotIn("画面が古い", out)
+        self.assertNotIn("スキルが古い", out)
+        self.c["prefs/page"]["version"] = "0.0.1"  # 版が前でも、画面の中身が同じなら勧めない
+        self.assertNotIn("画面が古い", self.c.pull()[1])
+
+    def test_画面が古ければ_先に入れ替えを勧める(self):
+        c = self.c
+        c["prefs/page"].update(version="0.0.1", id="x")
+        out = c.pull()[1]
+        self.assertTrue(out.startswith("## 画面が古い\nボードの画面は0.0.1"), out)
+        self.assertIn("先に、画面の入れ替えを本人に勧める", out)
+        del c.docs["prefs/page"]
+        out = c.pull()[1]
+        self.assertTrue(out.startswith("## 画面が古い\n画面の版の記録がない"), out)
+        self.assertIn("待っている返事が画面に出ていない", out)
+
+    def test_画面のほうが新しければ_スキルを新しくするよう勧める(self):
+        self.c["prefs/page"].update(version="999.0.0", id="x")
+        out = self.c.pull()[1]
+        self.assertIn("スキルが古い", out)
+        self.assertNotIn("画面が古い", out)
+        with self.assertRaises(sync.Stop):
+            sync.page(self.dir)
+
+    def test_古い画面のうちは_待っている返事を前の形のまま書く(self):
+        c = self.old()
+        waits = copy.deepcopy(c["board/main"]["waits"])
+        self.assertIn("0.3.0までの画面", c.pull()[1])
+        code, out = c.patch(set={"board/main": {"headline": "準備を進めています"}})
+        self.assertEqual(code, 0, out)
+        c.write(out)
+        self.assertEqual((c["board/main"]["waits"], c["board/main"]["headline"]), (waits, "準備を進めています"))
+        c.pull()
+        code, out = c.patch(set={"waits/w01": {"done": True, "reply": "取れました"}, "waits/w02": {"due": "2027-01-22"}, "waits/w03": {"order": 3, "who": "印刷会社", "what": "見積", "next": "頼む"}})
+        self.assertEqual(code, 0, out)
+        self.assertIn("待ちへの reply は残らない", out)
+        c.write(out)
+        self.assertEqual(c["board/main"]["waits"], [{"who": "講師", "what": "録画の許可", "due": "2027-01-22"}, {"who": "印刷会社", "what": "見積", "next": "頼む"}])
+        c.pull()
+        code, out = c.patch(set={"waits/w01": None, "waits/w02": None})
+        c.write(out)
+        self.assertEqual(c["board/main"]["waits"], [])
+        self.assertFalse([p for p in c.docs if p.startswith("waits/")])
+
+    def test_画面を入れ替えると_勧めなくなり待っている返事が移る(self):
+        c = self.old()
+        c.pull()
+        code, out = quiet(sync.page, self.dir)
+        self.assertEqual(code, 0, out)
+        self.assertIn("<title>公開講座の開催準備｜すぐやる</title>", (self.dir / "page" / "index.html").read_text(encoding="utf-8"))
+        c.write(out)
+        self.assertNotIn("画面が古い", c.pull()[1])
+        code, out = c.patch()
+        self.assertEqual(code, 0, out)
+        c.write(out)
+        self.assertNotIn("waits", c["board/main"])
+        self.assertEqual((c["waits/w01"]["who"], c["waits/w02"]["who"]), ("会場", "講師"))
+        c["prefs/page"].update(version="0.0.1", id="x")  # 次の版で、もう一度入れ替える
+        c.pull()
+        c.write(quiet(sync.page, self.dir)[1])
+        self.assertEqual(c["prefs/page"], sync.screen())
+
     def test_添付の番号と渡せなかったものを並べる(self):
         self.c.press("1", "todos/t01", "ask", "【質問・報告】\n添付：資料.zip", files=[{"name": "資料.zip", "items": [{"id": "abc123", "name": "資料.zip の中身.txt", "type": "text/plain"}], "skip": ["表.xlsx（渡せない形式）"]}])
         out = self.c.pull()[1]

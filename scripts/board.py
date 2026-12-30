@@ -8,6 +8,7 @@
   board.py pull    作業フォルダ --from 読んだファイルのあるフォルダ board=… todos=… …
                                                         読んだデータをまとめ、反映していない内容を並べる
   board.py apply   作業フォルダ                         patch.json を点検し、書き込む一覧を作る
+  board.py page    作業フォルダ                         画面を入れ替えるページと、版の記録を作る（pull のあと）
   board.py preview board.json（state.jsonも可） 控え.html   手元で見られるHTMLを作る
   board.py sample  board.json                           日付を今日に合わせた見本のデータを書き出す
   board.py --version                                    入っている版を出す
@@ -70,7 +71,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ver = pathlib.Path(__file__).resolve().parent.parent / "VERSION"
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("cmd", choices=["intake", "days", "check", "start", "pull", "apply", "preview", "sample"])
+    a.add_argument("cmd", choices=["intake", "days", "check", "start", "pull", "apply", "page", "preview", "sample"])
     a.add_argument("args", nargs="+")
     a.add_argument("--version", action="version", version=ver.read_text(encoding="utf-8").strip() if ver.exists() else "不明（VERSIONがない）")
     a.add_argument("--today", default="")
@@ -102,6 +103,8 @@ def main():
             return sync.pull(first, o.args[1:], today, o.retry, o.same, o.base)
         if o.cmd == "apply":
             return sync.apply(first, today)
+        if o.cmd == "page":
+            return sync.page(first)
         if o.cmd == "sample":
             sync.save(first, sample(today))
             print("見本：" + first)

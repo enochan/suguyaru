@@ -21,13 +21,13 @@ Artifactを扱うツールは、環境によって名前が違う。ここでは
 
 ## 読む
 
-`board`・`todos`・`decisions`・`waits`・`unknowns`・`plan`・`log`・`inbox` の8つを、`db_list` に `as_file: true`、`limit: 1000` を付けて同時に読む。中身は会話に出ず、ファイルに保存される。そのフォルダを `--from` に、ファイル名を集まりごとに渡す。
+`board`・`todos`・`decisions`・`waits`・`unknowns`・`plan`・`log`・`inbox`・`prefs` の9つを、`db_list` に `as_file: true`、`limit: 1000` を付けて同時に読む。中身は会話に出ず、ファイルに保存される。そのフォルダを `--from` に、ファイル名を集まりごとに渡す。
 
 ```
-board.py pull 作業フォルダ --from フォルダ board=… todos=… decisions=… waits=… unknowns=… plan=… log=… inbox=…
+board.py pull 作業フォルダ --from フォルダ board=… todos=… decisions=… waits=… unknowns=… plan=… log=… inbox=… prefs=…
 ```
 
-件数が0でファイルができなかったものは `unknowns=-` のように書く。8つそろわないと止まる。ファイルに保存できない環境では、読んだ文書を1行に1件（`{"id":…,"data":…,"version":…}`）の形で自分でファイルにして渡す。
+件数が0でファイルができなかったものは `unknowns=-` のように書く。9つそろわないと止まる。ファイルに保存できない環境では、読んだ文書を1行に1件（`{"id":…,"data":…,"version":…}`）の形で自分でファイルにして渡す。
 
 ## 添付を読む
 
@@ -42,7 +42,7 @@ board.py pull 作業フォルダ --from フォルダ board=… todos=… decisio
 
 1. `patch.json` を書き、`board.py apply 作業フォルダ` を動かす。
 2. 出てきた一覧を `files` に渡して書き込む（`db_write_files`）。「消す」が出たら、その `ops` を `db_write` に渡す。
-3. 版が違う（`version_mismatch`）と言われたら、何も書かれていない。本人が同時に操作している。8つを読み直し、`pull` に `--retry` を付ける。`patch.json` は残り、変わった所とあとから届いた内容が出る。必要なら `patch.json` を直して、もう一度 `apply` する。
+3. 版が違う（`version_mismatch`）と言われたら、何も書かれていない。本人が同時に操作している。9つを読み直し、`pull` に `--retry` を付ける。`patch.json` は残り、変わった所とあとから届いた内容が出る。必要なら `patch.json` を直して、もう一度 `apply` する。
 
 一覧を自分で書き換えたり、`db_write` に本文を手で書いたりしない。点検を通らず、本人の選択を消したり、文字が化けたりするためだ。直すのはデータだけで、HTMLは触らない。
 
@@ -50,13 +50,22 @@ board.py pull 作業フォルダ --from フォルダ board=… todos=… decisio
 
 本人のURLか、メモリに残したURLからボードを開く。なければArtifactの一覧（`list_artifacts`）を「すぐやる」で探す。「読む」のとおりに読み、コメントが届くように `watch` をかけ直す。
 
-## 前の版のボードを新しくする
+## 画面を新しくする
 
-スキルを新しくしても、作ってあるボードのページは変わらない。本人に頼まれたら、次の順で入れ替える。データはそのまま残る。
+スキルを新しくしても、作ってあるボードの画面は変わらない。`pull` が画面の版を見比べ、古ければ最初に「画面が古い」と出す。
 
-1. いまの宣言を読み（`read_declaration`）、いまの版の宣言に入れ替える（`declare_capabilities`）。いまの版の宣言は `{"comments": {}, "downloads": true, "assets": {}, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}`。
-2. `assets/board.html` を作業フォルダに写し、`<title>` の中だけをいまのボードの題に変えて、同じArtifactに出す（`publish_files`）。
-3. 「読む」のとおりに `pull` し、`patch.json` を変えずに `apply` して、出てきた一覧があれば書き込む。前の版の `waits` が1件ずつに分かれ、「返事が来た」を押せるようになる。分かれた `waits/w01` などに `next` を足す。
+**勧める。** ほかの話より先に、入れ替えてよいかを本人に1度だけ聞く。例：「このボードの画面は前の版です。新しい画面に入れ替えましょうか？ 書いた内容は残ります」。`CHANGELOG.md` に、その案件で役に立つ変更があれば1つ添える。押された内容の反映は、返事を待たずに進める。断られたら、同じ会話では繰り返さない。古い画面のままでも `apply` は使える。
+
+**入れ替える。** 本人がよいと言ったら（本人から頼まれたときも）、次の順で行う。
+
+1. 「読む」のとおりに `pull` し、`board.py page 作業フォルダ` を動かす。ページ、宣言、書き込む一覧が出る。
+2. いまの宣言を読み（`read_declaration`）、出てきた宣言に入れ替える（`declare_capabilities`）。
+3. 出てきたページを、同じArtifactに出す（`publish_files`）。題は渡さない（いまの題が残る）。
+4. 出てきた一覧を書き込む（`db_write_files`）。画面の版が `prefs/page` に残り、次からは勧めない。
+5. もう一度 `pull` し、`patch.json` を変えずに `apply` して、出てきた一覧があれば書き込む。0.3.0までのボードの `waits` が1件ずつに分かれ、「返事が来た」を押せるようになる。分かれた `waits/w01` などに `next` を足す。
+6. ボードを開いたままなら、読み込み直してもらう。
+
+「スキルが古い」と出たときは、別の場所の新しいスキルで作ったか、入れ替えたボードになる。画面は入れ替えず、スキルを新しくするよう勧める。
 
 ## 届かないとき
 

@@ -123,6 +123,10 @@ Claudeが返す項目：`reply`、`replyLink`・`replyLinkLabel`、`status`（`t
 
 `guideSeen` が `true` なら、使い方の画面を自動で出さない。`mode` は本人が選んだ明るさ（`light`・`dark`）。はじめは書かない。
 
+## prefs/page
+
+いま出してある画面の版。`version`（出したときのスキルの版）と `id`（画面の中身の印）。`start` と `page` が作る一覧で書き込み、`pull` が見比べる。手では書かない。
+
 ## status の意味
 
 `todos`・`decisions`・`waits`・`unknowns` の `status`。まだ反映していない `inbox` があるときは、ボードがそちらを優先して「未送信」「依頼中」と出す。「できた」「これで決める」を押した行では、札は「できた」「決定」のまま（届いていなければ「未送信」も並ぶ）で、押した場所に「保存、Claudeに届いた、反映した」の進み具合が出る。

@@ -1,10 +1,11 @@
-"""質問の抜けを見る（intake）、作る材料をそろえる（start）、読む（pull）、直す（apply）"""
-import datetime, html, json, os, pathlib, re
+"""質問の抜けを見る（intake）、作る材料をそろえる（start）、画面を入れ替える（page）、読む（pull）、直す（apply）"""
+import datetime, hashlib, html, json, os, pathlib, re
 
 import days, rules
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-COLL = ("board", "todos", "decisions", "waits", "unknowns", "plan", "log", "inbox")
+COLL = ("board", "todos", "decisions", "waits", "unknowns", "plan", "log", "inbox", "prefs")
+MARK = "prefs/page"  # どの版の画面を出してあるか。start と page が書き、pull が見比べる
 CAPS = {"comments": {}, "downloads": True, "assets": {}, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}
 BATCH = 50  # db_write_files が1回に受け付ける数
 
@@ -165,20 +166,24 @@ def start(board, given, out, today, sample):
     tell(err, [] if sample else warn)
     if err:
         return 1
-    title = data["board/main"]["name"] + "｜すぐやる" + ("（見本）" if sample else "")
-    page = (ROOT / "assets" / "board.html").read_text(encoding="utf-8")
+    out = pathlib.Path(out).resolve()
+    put(out, data["board/main"]["name"] + "｜すぐやる" + ("（見本）" if sample else ""))
+    save(out / "board.json", data)
+    batches(out, [("set", p, d, None) for p, d in data.items() if p != MARK] + [("set", MARK, screen(), None)])
+    print(f"書いたあと：9つの集まりを読み、pull に --same \"{out / 'board.json'}\" を付けて確かめる")
+    return 0
+
+
+def put(out, title):
+    """題を入れたページを置き、出すのに要るものを並べる"""
+    page = template()
     if page.count("<title>すぐやる</title>") != 1:
         raise Stop("assets/board.html の題が見つからない")
-    out = pathlib.Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page.replace("<title>すぐやる</title>", f"<title>{html.escape(title)}</title>"), encoding="utf-8")
-    save(out / "board.json", data)
     print(f"題：{title}")
     print(f"ページ：{out / 'index.html'}")
     print("宣言：" + json.dumps(CAPS))
-    batches(out, [("set", p, d, None) for p, d in data.items()])
-    print(f"書いたあと：8つの集まりを読み、pull に --same \"{out / 'board.json'}\" を付けて確かめる")
-    return 0
 
 
 def batches(out, ops):
@@ -203,6 +208,66 @@ def tell(err, warn):
         print("直す：" + e)
     for w in warn:
         print("確認：" + w)
+
+
+# ---- 画面の版 ----
+
+def template():
+    return (ROOT / "assets" / "board.html").read_text(encoding="utf-8")
+
+
+def screen():
+    """いまのスキルの画面の印。中身の印（id）も持つので、画面が変わらない版では入れ替えを勧めない"""
+    f = ROOT / "VERSION"
+    return {"version": f.read_text(encoding="utf-8").strip() if f.exists() else "", "id": hashlib.sha256(template().encode()).hexdigest()[:12]}
+
+
+def mark(state):
+    return state["docs"].get(MARK, {}).get("data") or {}
+
+
+def newer(state):
+    """手元のスキルより新しい版の画面が出ているか"""
+    a, b = ([int(n) for n in re.findall(r"\d+", str(x.get("version")))] for x in (mark(state), screen()))
+    return a > b
+
+
+def old_form(state):
+    """0.3.0までの画面が出ているか。waits/… を読めないので、待っている返事は board/main の waits に書く"""
+    return not mark(state) and isinstance(state["docs"]["board/main"]["data"].get("waits"), list) and not any(p.startswith("waits/") for p in state["docs"])
+
+
+def stale(state):
+    """画面が古ければ、そのことと、することを並べる"""
+    was, now = mark(state), screen()
+    if was.get("id") == now["id"]:
+        return []
+    if newer(state):
+        return ["## スキルが古い", f"ボードの画面は{was['version']}、このスキルは{now['version']}。画面は入れ替えず、スキルを新しくするよう本人に勧める"]
+    out = ["## 画面が古い"]
+    if was:
+        out.append(f"ボードの画面は{was.get('version')}、このスキルは{now['version']}")
+    else:
+        out.append("画面の版の記録がない（版を記録する前のスキルで作ったか、入れ替えたボード）")
+    if old_form(state):
+        out.append("0.3.0までの画面。待っている返事は、入れ替えるまで前の形のまま書く（apply が行う）")
+    elif not was and any(p.startswith("waits/") for p in state["docs"]):
+        out.append("0.3.0までの画面なら、待っている返事が画面に出ていない（データは残っていて、入れ替えると出る）")
+    return out + ["先に、画面の入れ替えを本人に勧める。書いた内容は残る。やり方は publish.md の「画面を新しくする」"]
+
+
+def page(folder):
+    """入れ替えるページと、版の記録を作る"""
+    folder = pathlib.Path(folder)
+    state = load(folder / "state.json")
+    if newer(state):
+        raise Stop(f"ボードの画面（{mark(state)['version']}）のほうが新しい。先にスキルを新しくする")
+    out = (folder / "page").resolve()
+    put(out, state["docs"]["board/main"]["data"]["name"] + "｜すぐやる")
+    print("ページを同じArtifactに出してから、次を書き込む（先に書くと、古い画面のまま新しいと記録される）")
+    batches(out, [("set", MARK, screen(), state["docs"].get(MARK, {}).get("version"))])
+    print("書いたあと：読み直して pull と apply を動かす")
+    return 0
 
 
 # ---- 読む ----
@@ -264,6 +329,9 @@ def pull(folder, pairs, today, retry, same, base=""):
             print("あとから届いた内容（反映したら patch.json の seen に足す）：" + "、".join(late))
     else:
         save(folder / "patch.json", {"set": {}, "log": [], "seen": [i for i, _ in new]})
+    old_page = stale(state)
+    if old_page:
+        print("\n".join(old_page) + "\n")
     overview(data, today)
     inbox(state, new)
     err, warn = rules.check(data, today)
@@ -394,7 +462,15 @@ def apply(folder, today):
         diff.setdefault("board/main", {})["updated"] = today.isoformat()
     if log:
         diff["log/main"] = {"items": (before.get("log/main", {}).get("items") or []) + [{"at": f"{today.month}/{today.day}", "text": t} for t in log]}
-    if "waits" in was["board/main"]:
+    if old_form(state):
+        # 古い画面から待っている返事が消えないよう、前の形のまま書く
+        mine = {p: {**after.get(p, {}), **diff.pop(p, {})} for p in dict.fromkeys([*after, *diff]) if p.startswith("waits/")}
+        for p in mine:
+            after.pop(p, None)
+        if any(p.startswith("waits/") for p in sets):
+            rows = sorted((w for w in mine.values() if not w.get("done")), key=lambda w: w.get("order") or 0)
+            diff.setdefault("board/main", {})["waits"] = [{k: w[k] for k in ("who", "what", "due", "next", "link", "linkLabel") if w.get(k)} for w in rows]
+    elif "waits" in was["board/main"]:
         diff.setdefault("board/main", {})["waits"] = None
         for path in before:
             if path not in was and path in after:
@@ -410,9 +486,11 @@ def apply(folder, today):
             ops.append(("set", path, after[path], None))
         else:
             ops.append(("update", path, {k: {"__delete__": True} if v is None else v for k, v in d.items()}, docs_[path]["version"]))
-    err, warn = rules.check(after, today)
+    err, warn = rules.check(rules.modern(after), today)
     err0, warn0 = rules.check(before, today)
     warn = [w for w in warn if w not in warn0]
+    if old_form(state) and any(p.startswith("waits/") and d and (d.get("done") or d.get("reply")) for p, d in sets.items()):
+        warn.append("古い画面なので、終わった待ちと、待ちへの reply は残らない。残すことは log に書く")
     big = [x for l in todo.values() for x in l if x.get("kind") in ("done", "decide", "assume")]
     if big and "headline" not in sets.get("board/main", {}):
         warn.append(f"いまの状況は「{before['board/main'].get('headline')}」のままでよいか")
