@@ -1,5 +1,5 @@
 """画面の試験。ChromeかEdgeでボードを開き、押した結果を見る。どちらもなければ飛ばす（場所は環境変数CHROMEでも渡せる）"""
-import concurrent.futures, copy, html, json, os, pathlib, re, shutil, subprocess, sys, tempfile, unittest
+import base64, concurrent.futures, contextlib, copy, html, http.server, io, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, unittest, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -17,7 +17,37 @@ R=t=>[...document.querySelectorAll('li.row')].find(l=>l.textContent.includes(t))
 $i=i=>document.getElementById(i),TAG=r=>r.querySelector('small').textContent,OPEN=r=>{r.querySelector('details').open=true;return r},
 STEP=r=>r.querySelector('.steps')?.textContent||'',
 IN=()=>Object.entries(previewStore).filter(x=>x[0].startsWith('inbox/')).map(x=>x[1]),
-DONE=async()=>{const db=await claude.use('db');for(const k of Object.keys(previewStore))if(k.startsWith('inbox/'))await db.doc(k).update({state:'done'});return db};"""
+DONE=async()=>{const db=await claude.use('db');for(const k of Object.keys(previewStore))if(k.startsWith('inbox/'))await db.doc(k).update({state:'done'});return db},
+UP=[],AS={upload:async(b,o)=>{const id='x'+UP.length;UP.push({id,type:o.type,text:await b.text()});return{id}},delete:async id=>{UP.push({消した:id})}},
+F=(n,b64,type='')=>new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],n,{type}),
+PASTE=(q,files,text)=>{const d=new DataTransfer();files.forEach(f=>d.items.add(f));if(text)d.setData('text/plain',text);const e=new ClipboardEvent('paste',{clipboardData:d,cancelable:true,bubbles:true});q.dispatchEvent(e);return e.defaultPrevented},
+ATT=i=>$i('a-'+i).textContent,
+LOAD=async i=>{for(let n=0;n<400&&ATT(i).includes('読み込み中');n++)await W(25)},FILES=()=>IN().at(-1).files;"""
+
+
+def b64(b):
+    return base64.b64encode(b).decode()
+
+
+def packed(files):
+    f = io.BytesIO()
+    with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, b in files.items():
+            z.writestr(n, b)
+    return f.getvalue()
+
+
+NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+PNG = b"\x89PNG\r\n\x1a\n"
+P = "<w:p>%s<w:r><w:t>%s</w:t></w:r></w:p>"
+DOCX = packed({
+    "word/styles.xml": f'<w:styles {NS}><w:style w:styleId="1"><w:name w:val="heading 1"/></w:style></w:styles>',
+    "word/document.xml": f"<w:document {NS}><w:body>" + P % ('<w:pPr><w:pStyle w:val="1"/></w:pPr>', "見積の件") + P % ("<w:pPr><w:numPr/></w:pPr>", "700部")
+    + "<w:p><w:r><w:t>残る</w:t></w:r><w:del><w:r><w:delText>消えた</w:delText></w:r></w:del></w:p>"
+    + "<w:tbl><w:tr><w:tc>" + P % ("", "品名") + "</w:tc><w:tc>" + P % ("", "数") + "</w:tc></w:tr></w:tbl></w:body></w:document>",
+    "word/comments.xml": f"<w:comments {NS}><w:comment>" + P % ("", "要確認") + "</w:comment></w:comments>",
+    "word/media/image1.png": PNG})
+ZIP = packed({"資料/メモ.txt": "会場は3階".encode("shift_jis"), "a.md": "# 手順", "図.png": PNG, "表.xlsx": b"PK\0\0", "__MACOSX/._a.md": b"\0", "申込.docx": DOCX})
 
 
 def link(body):
@@ -70,6 +100,17 @@ CASES = {
     "できたを押しても画面が動かない": (STILL % ("会場に電話", ""), SLOW, {"動いた回数": 0}, None),
     "決めても画面が動かない": (STILL % ("会場が取れなかったら", "r.querySelector('input[type=radio]').click();"), SLOW, {"動いた回数": 0}, None),
     "終えた行は、画面を離れてから移る": ("const r=R('会場に電話');B(r,'できた').click();await W(900);await DONE();await W(100);const a=!!r.closest('#todos');Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));await W(300);return{a,後:!!r.closest('#past')}", OK, {"a": True, "後": True}, None),
+    "ファイルを貼り付けて、質問と一緒に送れる": (f"const r=OPEN(R('会場に電話')),q=$i('q-t01');const 止めた=PASTE(q,[F('メモ.txt','{b64('会場は3階'.encode('shift_jis'))}')],'メモ.txt');await LOAD('todos-t01');const 欄=ATT('todos-t01');B(r,'送る').click();await W(600);return{{止めた,欄,本文:SENT[0].includes('添付：メモ.txt'),置いた:UP,files:FILES(),後:ATT('todos-t01'),控え:G('drafts/a-todos-t01')?.v?.length??0}}",
+                            OK, {"止めた": True, "欄": "メモ.txt外す", "本文": True, "置いた": [{"id": "x0", "type": "text/plain", "text": "会場は3階"}], "files": [{"name": "メモ.txt", "items": [{"id": "x0", "name": "メモ.txt", "type": "text/plain"}]}], "後": "", "控え": 0}, None),
+    "Wordは見出しと表を残した文字になる": (f"PASTE($i('q-t01'),[F('見積.docx','{b64(DOCX)}')]);await LOAD('todos-t01');return UP.map(x=>[x.type,x.type==='image/png'?'':x.text])",
+                            OK, [["text/markdown", "# 見積の件\n\n- 700部\n\n残る\n\n| 品名 | 数 |\n| --- | --- |\n\n## コメント\n\n- 要確認\n"], ["image/png", ""]], None),
+    "zipは中身をまとめて渡し、渡せないものを知らせる": (f"PASTE($i('q-t01'),[F('資料.zip','{b64(ZIP)}')]);await LOAD('todos-t01');const a=draftOf('a-todos-t01')[0];return{{名前:a.items.map(x=>x.name),件数:a.count,skip:a.skip,中:['===== 資料/メモ.txt =====\\n会場は3階','# 手順','# 見積の件'].every(t=>UP[0].text.includes(t)),欄:ATT('todos-t01').includes('渡せなかったもの：表.xlsx')}}".replace("draftOf('a-todos-t01')", "JSON.parse(Object.entries(localStorage).find(x=>x[0].endsWith('#a-todos-t01'))[1]).v"),
+                            OK, {"名前": ["資料.zip の中身.txt", "資料.zip/図.png", "資料.zip/申込.docx/word/media/image1.png"], "件数": 5, "skip": ["表.xlsx（渡せない形式）"], "中": True, "欄": True}, None),
+    "文章の貼り付けは、いつもどおり": (f"const f=[F('image.png','{b64(PNG)}','image/png')];const a=PASTE($i('q-t01'),f,'コピーした文章'),b=PASTE($i('q-t01'),f);await LOAD('todos-t01');return[a,b,UP.length]", OK, [False, True, 1], None),
+    "読めないファイルは理由を出し、外すと消える": (f"const r=OPEN(R('会場に電話')),q=$i('q-t01');PASTE(q,[F('表.xlsx','UEsDBAAA'),F('壊れた.zip','AAAA'),F('a.txt','YQ==')]);await LOAD('todos-t01');const a=ATT('todos-t01');B(r,'外す').click();await W(100);return{{理由:a.includes('PDFかCSV')&&a.includes('zipとして開けません'),消した:UP.at(-1),送れない:B(r,'送る').hidden}}",
+                            OK, {"理由": True, "消した": {"消した": "x0"}, "送れない": True}, None),
+    "判断とできたにも付けられる": ("const d=OPEN(R('会場が取れなかったら'));$i('c-d01-online').click();PASTE($i('n-d01'),[F('a.txt','YQ==')]);await LOAD('decisions-d01');B(d,'これで決める').click();await W(600);const a=FILES()[0].name,r=R('会場に電話');PASTE($i('q-t01'),[F('b.txt','Yg==')]);await LOAD('todos-t01');B(r,'できた').click();await W(600);return[a,FILES()[0].name,IN().at(-1).kind]", OK, ["a.txt", "b.txt", "done"], None),
+    "読み込み中は送らずに待つ": ("const r=OPEN(R('会場に電話')),up=AS.upload;AS.upload=async(...a)=>{await W(1000);return up(...a)};PASTE($i('q-t01'),[F('a.txt','YQ==')]);await W(100);B(r,'できた').click();await W(200);const n=IN().length;await LOAD('todos-t01');B(r,'できた').click();await W(500);return[n,FILES()[0].name]", OK, [0, "a.txt"], None),
     "引き継ぎの資料": ("let g;DL.save=async x=>{g=x;return{status:'saved'}};$i('hand').click();await W(200);return{md:/\\.md$/.test(g.filename),節:['いまの状況','概要','これからやること','待っている返事','まだ分からないこと','段取り','終わったこと'].filter(t=>!g.data.includes('## '+t)),リンク:g.data.includes('[企画書](https://example.com/plan)')}", OK, {"md": True, "節": [], "リンク": True}, None),
     "届かない理由で文が変わる": ("const o=[];for(const s of ['no_session','writers_only','off','available']){CM.canSendToClaude=async()=>s;document.dispatchEvent(new Event('visibilitychange'));await W(100);o.push($i('off').hidden?'':$i('off').textContent)}return{違う:new Set(o).size,つながれば消える:o[3]==='',記録:G('prefs/link').state}", OK, {"違う": 4, "つながれば消える": True, "記録": "available"}, None),
     "使い方は初めて開いたときに出る": ("await W(300);return{出た:G0,閉じた:!$i('guide').open,記録:G('prefs/main').guideSeen}", GUIDE, {"出た": True, "閉じた": True, "記録": True}, None),
@@ -80,18 +121,50 @@ CASES = {
 }
 
 
+@contextlib.contextmanager
+def held(page):
+    """ファイルの読み込みは早送りの時計では終わらない。本当の時間で動かし、結果が出るまで読み込み完了を待たせる"""
+    end = threading.Event()
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/hold":
+                end.wait(60)
+            if self.path == "/end":
+                end.set()
+            body = page.read_bytes() if self.path == "/" else b""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as s:
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{s.server_port}/"
+        finally:
+            end.set()
+            s.shutdown()
+
+
 def run(js, cm, data, folder):
-    page = folder / "t.html"
+    page, real = folder / "t.html", "LOAD(" in js
     board.preview(data or SAMPLE, page, "2027-01-12")
     t = page.read_text(encoding="utf-8")
-    for a, b in (("n==='db'?db:null", "n==='db'?db:n==='downloads'?window.DL:window.CM"), ("const PREVIEW='previewStore' in window;", "const PREVIEW=false;")):
+    for a, b in (("n==='db'?db:null", "n==='db'?db:n==='downloads'?window.DL:n==='assets'?AS:window.CM"), ("const PREVIEW='previewStore' in window;", "const PREVIEW=false;")):
         assert t.count(a) == 1, "画面のコードが変わり、試験のつなぎ方が合わない：" + a
         t = t.replace(a, b)
     i = t.index("<script>")
     t = t[:i] + "<script>window.SENT=[];window.DL={};" + TOOLS + "window.CM=" + cm + "</script>" + t[i:]
-    t = t.replace("</body>", "<script>setTimeout(async()=>{let o;try{$i('start').click();o=await(async()=>{" + js + "})()}catch(e){o='止まった：'+e}const p=document.createElement('pre');p.id='OUT';p.textContent=JSON.stringify(o);document.body.append(p)},800)</script></body>")
+    t = t.replace("</body>", "<script>setTimeout(async()=>{let o;try{$i('start').click();o=await(async()=>{" + js + "})()}catch(e){o='止まった：'+e}const p=document.createElement('pre');p.id='OUT';p.textContent=JSON.stringify(o);document.body.append(p);if(location.protocol==='http:')fetch('/end')},800)</script>" + ('<img src="/hold" alt="">' if real else "") + "</body>")
     page.write_text(t, encoding="utf-8")
-    out = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={folder / 'u'}", "--virtual-time-budget=15000", "--dump-dom", page.as_uri()], capture_output=True, timeout=90).stdout.decode("utf-8", "replace")
+    cmd = [CHROME, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={folder / 'u'}", "--dump-dom"]
+    with held(page) if real else contextlib.nullcontext(page.as_uri()) as url:
+        out = subprocess.run(cmd + ([] if real else ["--virtual-time-budget=15000"]) + [url], capture_output=True, timeout=90).stdout.decode("utf-8", "replace")
     m = re.search(r'<pre id="OUT">(.*?)</pre>', out, re.S)
     return json.loads(html.unescape(m[1])) if m else "結果が出ない"
 

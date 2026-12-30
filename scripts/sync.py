@@ -5,7 +5,7 @@ import days, rules
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 COLL = ("board", "todos", "decisions", "unknowns", "plan", "log", "inbox")
-CAPS = {"comments": {}, "downloads": True, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}
+CAPS = {"comments": {}, "downloads": True, "assets": {}, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}
 BATCH = 50  # db_write_files が1回に受け付ける数
 
 # 作る前に、本人から集めること。上から順に聞く
@@ -288,8 +288,15 @@ def inbox(state, new):
             k = d.get("kind")
             void = k in ("done", "reopen", "decide") and last["done" if k == "reopen" else k] != i
             print(f"- {WORD.get(k, k)}{'（あとで押し直し）' if void else ''}{'（Claudeに届いていなかった）' if d.get('state') == 'saved' else ''}：{d.get('text')}")
+            for a in d.get("files") or []:
+                for x in a.get("items") or []:
+                    print(f"  添付｜{x.get('name')}｜{x.get('type')}｜{x.get('id')}")
+                if a.get("skip"):
+                    print(f"  添付のうち渡せなかったもの｜{'、'.join(a['skip'])}")
         for k in dict.fromkeys(d.get("kind") for i, d in mine if i in last.values()):
             print(f"  見直す所（{WORD.get(k, k)}）：{FIX.get(k, '')}")
+    if any(d.get("files") for _, d in new):
+        print("\n添付は、右端の番号を read_asset に渡して読んでから反映する（publish.md の「添付を読む」）")
 
 
 # ---- 直す ----
