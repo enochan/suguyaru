@@ -123,6 +123,10 @@ CASES = {
     "使い方は初めて開いたときに出る": ("await W(300);return{出た:G0,閉じた:!$i('guide').open,記録:G('prefs/main').guideSeen}", GUIDE, {"出た": True, "閉じた": True, "記録": True}, None),
     "使い方は2回目からは出ない": ("return G0", GUIDE, False, edit("prefs/main", guideSeen=True)),
     "リンクは名前だけの箇条書き": ("return[...document.querySelectorAll('#about .lk')].map(u=>[...u.children].map(l=>l.textContent))", OK, [["#公開講座-準備", "#会場-予約"], ["企画書"]], None),
+    "やることと段の見出しが上に残り、次の段で入れ替わる": ("document.querySelectorAll('#s-todo details').forEach(d=>d.open=true);const top=document.querySelector('.top'),hd=document.querySelector('.hd'),o=[];for(const g of document.querySelectorAll('#todos .p')){if(g.hidden)continue;const h=g.firstChild;scrollTo({top:scrollY+g.getBoundingClientRect().bottom-400,behavior:'instant'});await W(100);const a=top.getBoundingClientRect().bottom,b=hd.getBoundingClientRect(),c=h.getBoundingClientRect(),x=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);o.push([h.firstChild.textContent,g.getBoundingClientRect().top<a,Math.abs(b.top-a)<=2,Math.abs(c.top-b.bottom)<=2,h.contains(x)])}return o",
+                            OK, [["P0", True, True, True, True], ["P1", True, True, True, True], ["P2", True, True, True, True]], None),
+    "すべて閉じると、見ていた行は見えるところに残る": ("const s=$i('shut'),o=[s.disabled];document.querySelectorAll('#s-todo details').forEach(d=>d.open=true);const r=R('申込フォームを作る');r.scrollIntoView({block:'start',behavior:'instant'});scrollBy({top:120,behavior:'instant'});await W(100);s.click();await W(200);const y=r.getBoundingClientRect(),h=r.closest('.p').firstChild.getBoundingClientRect();o.push(document.querySelectorAll('#s-todo details[open]').length,s.disabled,y.top>=h.bottom-2&&y.bottom<innerHeight);r.querySelector('summary').click();await W(100);return[...o,s.disabled]", OK, [False, 0, True, True, False], None),
+    "ページ内の移動の名前に、ボタンの文字が混ざらない": ("return $i('nav').firstChild.textContent", OK, "やること", None),
     "文字が極太にならない": ("return[...document.body.querySelectorAll('*')].filter(e=>getComputedStyle(e).fontWeight>700).map(e=>e.className||e.tagName)", OK, [], None),
     "P0からP2の振り分けがコードと同じ": ("return[...document.querySelectorAll('#todos .p')].map(g=>[...g.querySelectorAll('li.row')].length)", OK, "level", None),
 }
@@ -169,7 +173,7 @@ def run(js, cm, data, folder):
     t = t[:i] + "<script>window.SENT=[];window.DL={};" + TOOLS + "window.CM=" + cm + "</script>" + t[i:]
     t = t.replace("</body>", "<script>setTimeout(async()=>{let o;try{$i('start').click();o=await(async()=>{" + js + "})()}catch(e){o='止まった：'+e}const p=document.createElement('pre');p.id='OUT';p.textContent=JSON.stringify(o);document.body.append(p);if(location.protocol==='http:')fetch('/end')},800)</script>" + ('<img src="/hold" alt="">' if real else "") + "</body>")
     page.write_text(t, encoding="utf-8")
-    cmd = [CHROME, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={folder / 'u'}", "--dump-dom"]
+    cmd = [CHROME, "--headless=new", "--disable-gpu", "--no-first-run", "--window-size=960,900", f"--user-data-dir={folder / 'u'}", "--dump-dom"]
     with held(page) if real else contextlib.nullcontext(page.as_uri()) as url:
         out = subprocess.run(cmd + ([] if real else ["--virtual-time-budget=15000"]) + [url], capture_output=True, timeout=90).stdout.decode("utf-8", "replace")
     m = re.search(r'<pre id="OUT">(.*?)</pre>', out, re.S)

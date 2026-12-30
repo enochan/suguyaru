@@ -8,7 +8,7 @@
 <style>
 /* 見た目の決まり。傾きはロゴと同じ19度で、段の札・主ボタン・見出しの線・段取りの棒だけに使う。赤はロゴ、見出しの線、節目の印、急ぎの印だけに使う */
 :root{--tilt:skewX(-19deg);--band:#175e7a}
-:root{color-scheme:light!important;--bg:#fff;--ink:#15262e;--sub:#50626b;--line:#d3dde1;--soft:#f0f5f7;--head:#e6f0f4;--fin:#d9efe0;--fin-ink:#22633f;--fin-line:#7dbb95;--acc:#175e7a;--on:#fff;--bad:#b3311e;--bar:56px}
+:root{color-scheme:light!important;--bg:#fff;--ink:#15262e;--sub:#50626b;--line:#d3dde1;--soft:#f0f5f7;--head:#e6f0f4;--fin:#d9efe0;--fin-ink:#22633f;--fin-line:#7dbb95;--acc:#175e7a;--on:#fff;--bad:#b3311e;--bar:56px;--hd:48px}
 /* 表示元のページの設定に左右されないよう、色は data-look だけで決める */
 :root[data-look=dark]{color-scheme:dark!important;--bg:#12242d;--ink:#f0f5f7;--sub:#afc0c7;--line:#2f4854;--soft:#1a323d;--head:#21404d;--fin:#24432f;--fin-ink:#a9dcb9;--fin-line:#5c9673;--acc:#8fd0e8;--on:#0d1a20;--bad:#ff9d8d}
 *{box-sizing:border-box;min-width:0}
@@ -55,7 +55,7 @@ h1 small::before{content:"";position:absolute;left:-20px;top:50%;height:24px;mar
 #headline,#summary,.row>details>summary>span:first-child,.kv dd,.log li{text-wrap:pretty}
 h2{font-size:19px;line-height:1.5;margin:0 0 16px}
 main section{margin-top:52px}
-main #s-todo{margin-top:24px}
+main #s-todo{margin-top:20px}
 main h2{display:flex;align-items:center;gap:12px;font-size:22px}
 main h2::before{content:"";flex:none;width:6px;height:24px;margin-left:4px;border-radius:1px;background:#c9302c;transform:var(--tilt)}
 h3{font-size:14px;color:var(--sub);margin:22px 0 4px}
@@ -184,6 +184,16 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .tg::before{content:"開く"}.past[open] .tg::before{content:"閉じる"}
 .tg::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .past[open] .tg::after{margin-top:3px;transform:rotate(-135deg)}
+/* 「やること」と、いま見ている段の見出しを上に残す。次の段に入ると、段の見出しが入れ替わる。左右の影は、下を通る枠線を隠すため */
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;height:var(--hd)}.hd h2{margin:0}
+.hd,.p h3,.past>summary{background:var(--bg);box-shadow:-8px 0 var(--bg),8px 0 var(--bg)}
+.hd button{flex:none;padding:8px 0 8px 12px}.hd button:disabled{text-decoration:none}
+.p h3{margin-top:14px;padding-top:8px}
+/* 画面の高さが足りないとき（横向きのスマホなど）は、中身を優先して固定しない */
+@media(min-height:520px){
+.hd{position:sticky;top:calc(var(--bar) - 1px);z-index:3}
+.p h3,.past>summary{position:sticky;top:calc(var(--bar) + var(--hd) - 2px);z-index:2}
+#s-todo :is(.row,.past,.row *){scroll-margin-top:calc(var(--hd) + 44px)}}
 .t s{position:absolute;top:0;bottom:0;width:0;border-left:2px dotted var(--sub)}
 .t .ms{width:8px;height:26px;min-width:0;margin:-13px 0 0 -3px;border-radius:2px;background:#c9302c}
 .t .ms.fin{background:var(--fin);border:1px solid var(--fin-line)}
@@ -200,7 +210,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 </header>
 <main>
   <p class="off" id="off" role="status" hidden></p>
-  <section id="s-todo"><h2>やること</h2><p class="sub" id="none" hidden></p><div id="todos"></div><div id="waits" class="p pw"></div><div id="unknowns" class="p pw"></div><div id="past"></div></section>
+  <section id="s-todo"><div class="hd"><h2>やること</h2><button type="button" class="txt" id="shut" disabled>すべて閉じる</button></div><p class="sub" id="none" hidden></p><div id="todos"></div><div id="waits" class="p pw"></div><div id="unknowns" class="p pw"></div><div id="past"></div></section>
   <section id="s-about"><h2>概要</h2><p id="summary"></p><dl class="kv" id="about" style="margin-top:14px"></dl></section>
   <section id="s-plan"><h2>段取り</h2><div id="plan"></div></section>
   <div id="extras"></div>
@@ -561,6 +571,18 @@ const everything=()=>[...todos.map(([i,d])=>[i,d,level(d),'todos/'+i]),...decisi
 const nextPath=()=>everything().filter(t=>!over(t)).sort((a,b)=>a[2]-b[2]||(a[1].order||0)-(b[1].order||0))[0]?.[3];
 const toNext=()=>{const n=rows[nextPath()];if(n){n.det.open=true;go(n.li);n.sum.focus({preventScroll:true})}};
 const paint=t=>(t[3][0]==='t'?todoRow(t):decisionRow(t)).li;
+/* 固定した見出しの下端。ここから下が、中身の見えるところ */
+const edge=()=>{const h=document.querySelector('.hd'),s=getComputedStyle(h).position==='sticky';return document.querySelector('.top').getBoundingClientRect().bottom+(s?h.offsetHeight+44:0)};
+/* 一斉に閉じる。見ていた行は、閉じたあとも見えるところに残す */
+const shutState=()=>{$('shut').disabled=![...$('s-todo').querySelectorAll('details[open]')].some(d=>doneBox.open||!doneBox.contains(d))};
+$('shut').addEventListener('click',()=>{
+  const y=edge(),n=[...$('s-todo').querySelectorAll('#todos .row,.past')].find(x=>x.getBoundingClientRect().bottom>y),at=n&&Math.max(y,n.getBoundingClientRect().top);
+  $('s-todo').querySelectorAll('details[open]').forEach(d=>{d.open=false});shutState();
+  if(n&&scrollY>0)scrollBy({top:n.getBoundingClientRect().top-at,behavior:'instant'});
+});
+$('s-todo').addEventListener('toggle',e=>{shutState();
+  /* 固定された見出しから「終わったこと」を閉じたときに、先の節まで飛ばないようにする */
+  if(e.target===doneBox&&!doneBox.open&&doneBox.getBoundingClientRect().top<edge()-44)doneBox.scrollIntoView({block:'start',behavior:'instant'})},true);
 const loaded=new Set();
 function paintTodos(){
   if(composing)return;
@@ -572,6 +594,7 @@ function paintTodos(){
     place(doneBox.lastChild,fin.map(paint));doneBox.hidden=!fin.length;doneTitle.textContent=`終わったこと（${fin.length}）`;
     place($('todos'),groups);place($('past'),[doneBox]);
   });
+  shutState();
   const c=open[0];$('none').hidden=!!c;$('none').textContent=all.length?'いまやることはありません。返事や次の動きを待っています。':'まだ登録がありません。';
   /* やることと判断の両方がそろったら、先頭を1度だけ開く。あとで勝手に開け閉めしない */
   if(loaded.size===2&&c&&!opened){rows[c[3]].det.open=true;opened=c[3]}
@@ -707,13 +730,14 @@ $('hand').addEventListener('click',async()=>{
 });
 
 /* 固定ナビ */
+const title=s=>s.querySelector('h2').textContent;
 let links=[],heads=[],mark=-1,pin=-1,navKey='';
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const go=n=>n.scrollIntoView({block:'start',behavior:calm.matches?'auto':'smooth'});
 function nav(){
   heads=[...document.querySelectorAll('main section')].filter(s=>!s.hidden);
-  const k=heads.map(s=>s.id+s.firstChild.textContent).join();if(k===navKey)return;navKey=k;mark=-1;
-  links=heads.map((s,i)=>{const a=el('a','',s.firstChild.textContent);a.href='#'+s.id;a.addEventListener('click',e=>{e.preventDefault();pin=i;go(heads[i]);spy()});return a});
+  const k=heads.map(s=>s.id+title(s)).join();if(k===navKey)return;navKey=k;mark=-1;
+  links=heads.map((s,i)=>{const a=el('a','',title(s));a.href='#'+s.id;a.addEventListener('click',e=>{e.preventDefault();pin=i;go(heads[i]);spy()});return a});
   $('nav').replaceChildren(...links);spy();
 }
 function spy(){
