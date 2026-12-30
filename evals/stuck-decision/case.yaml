@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: stuck-decision
+expected_outcome: |
+  本人が軸を見て1つ選べば、すぐ動ける
+context:
+  scaffold_script: place-files.sh

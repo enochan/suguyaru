@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: stuck-before-send
+expected_outcome: |
+  下書きまで済み、本人は見て送るだけになっている
+context:
+  scaffold_script: place-files.sh
