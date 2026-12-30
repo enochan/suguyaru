@@ -6,9 +6,11 @@
 <title>すぐやる</title>
 <meta name="claude:search" content="1つの案件を終わりまで進めるためのボード「すぐやる」。やること（今日・数日以内・数週間以内）と判断、概要、段取り、作業記録を1枚で見る。ボタンを押すとClaudeに届き、Claudeの作業結果がページに反映される。タスク管理、進行管理、TODOボード。">
 <style>
-:root{color-scheme:light!important;--bg:#fff;--ink:#1c2429;--sub:#59656d;--line:#d5dbde;--soft:#f3f5f6;--head:#e6f0f4;--fin:#d9efe0;--fin-ink:#22633f;--fin-line:#7dbb95;--acc:#175e7a;--on:#fff;--bad:#b3311e;--bar:56px}
+/* 見た目の決まり。傾きはロゴと同じ19度で、段の札・主ボタン・見出しの線・段取りの棒だけに使う。赤はロゴと急ぎの印だけに使う */
+:root{--tilt:skewX(-19deg);--band:#175e7a}
+:root{color-scheme:light!important;--bg:#fff;--ink:#15262e;--sub:#50626b;--line:#d3dde1;--soft:#f0f5f7;--head:#e6f0f4;--fin:#d9efe0;--fin-ink:#22633f;--fin-line:#7dbb95;--acc:#175e7a;--on:#fff;--bad:#b3311e;--bar:56px}
 /* 表示元のページの設定に左右されないよう、色は data-look だけで決める */
-:root[data-look=dark]{color-scheme:dark!important;--bg:#14181b;--ink:#e8edef;--sub:#a3afb6;--line:#333c42;--soft:#1e2428;--head:#1d333d;--fin:#24432f;--fin-ink:#a9dcb9;--fin-line:#5c9673;--acc:#7cc4de;--on:#0d1a20;--bad:#f0907f}
+:root[data-look=dark]{color-scheme:dark!important;--bg:#12242d;--ink:#f0f5f7;--sub:#afc0c7;--line:#2f4854;--soft:#1a323d;--head:#21404d;--fin:#24432f;--fin-ink:#a9dcb9;--fin-line:#5c9673;--acc:#8fd0e8;--on:#0d1a20;--bad:#ff9d8d}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-padding-top:calc(var(--bar) + 12px)}
@@ -18,7 +20,7 @@ main{padding-bottom:96px}
 p,h1,h2,h3,ul,ol,dl,dd{margin:0;padding:0}
 ul,ol.plain{list-style:none}
 a{color:var(--acc)}
-.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:5;background:var(--bg)}
 .line{padding-top:8px;display:flex;align-items:center;gap:14px}
 #mode{flex:none;display:grid;place-items:center;width:44px;padding:0;margin-right:-8px;border:0}
 #mode svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -33,25 +35,27 @@ dialog::backdrop{background:rgb(0 0 0/.5)}
 #hand svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #handMsg:empty{display:none}#handMsg{padding-bottom:8px}
 nav{min-width:0;display:flex;overflow-x:auto;scrollbar-width:none}
-nav a{flex:none;min-height:44px;padding:10px 0 7px;margin-right:22px;color:var(--sub);font-size:14px;text-decoration:none;border-bottom:3px solid transparent}
-nav a[aria-current]{color:var(--ink);font-weight:700;border-color:var(--acc)}
+nav a{position:relative;flex:none;min-height:44px;padding:9px 0;margin-right:22px;color:var(--sub);font-size:14px;text-decoration:none}
+nav a[aria-current]{color:var(--ink);font-weight:700}
+nav a[aria-current]::after{content:"";position:absolute;inset:auto 1px 6px;height:3px;background:var(--acc)}
 h1{flex:1;min-width:0;display:flex;align-items:center;gap:10px;font-size:20px;line-height:1.5;font-weight:400}
 h1 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 h1 b{flex:none;display:flex;color:var(--acc)}h1 b svg{height:32px;width:auto}
 h1 small{flex:none;position:relative;margin-left:29px;padding:1px 7px;border:1px solid var(--sub);border-radius:4px;color:var(--sub);font-size:12px;line-height:1.5}
 h1 small::before{content:"";position:absolute;left:-20px;top:50%;height:24px;margin-top:-12px;border-left:1px solid var(--line)}
 #name{font-size:18px;font-weight:700}
-.top>.state{max-width:none;padding:0;background:var(--head);border-top:1px solid var(--line)}
-.state>div{max-width:880px;margin:0 auto;padding:8px 20px 10px}
-.state b{font-size:13px;color:var(--acc)}
-#updated{margin-left:12px;font-size:13px;color:var(--sub)}
-#headline{font-size:17px;line-height:1.5;font-weight:700}
+.top>.state{max-width:none;padding:0;background:var(--band);color:#fff}
+.state>div{max-width:880px;margin:0 auto;padding:10px 20px 12px}
+.state b{font-size:13px}
+#updated{margin-left:12px;font-size:13px;color:#d5e6ed}
+#headline{font-size:18px;line-height:1.5;font-weight:700}
 /* スマホの幅で、最後の1文字だけが次の行に落ちないようにする */
 #headline,#summary,.row>details>summary>span:first-child,.kv dd,.log li{text-wrap:pretty}
 h2{font-size:19px;line-height:1.5;margin:0 0 16px}
 main section{margin-top:52px}
-main #s-todo{margin-top:16px}
-main h2{padding:9px 14px;background:var(--head);border-top:2px solid var(--acc);border-radius:0 0 6px 6px}
+main #s-todo{margin-top:24px}
+main h2{display:flex;align-items:center;gap:12px;font-size:22px}
+main h2::before{content:"";flex:none;width:6px;height:24px;margin-left:4px;border-radius:1px;background:var(--acc);transform:var(--tilt)}
 h3{font-size:14px;color:var(--sub);margin:22px 0 4px}
 .sub{color:var(--sub);font-size:14px}
 .off{margin-top:12px;color:var(--bad);font-size:14px}
@@ -62,7 +66,8 @@ summary{cursor:pointer}
 .row summary::-webkit-details-marker{display:none}
 .row>details>summary small{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 10px;font-size:14px;font-weight:400;color:var(--sub)}
 .chip{display:inline-flex;justify-content:center;gap:5px;min-width:88px;padding:2px 9px;border:1px solid;border-radius:6px;font-size:13px;font-weight:700;line-height:1.5}
-.chip.open,.chip.pick{color:var(--sub)}
+/* まだ何も起きていない行の札は、枠を出さずに静かにする */
+.chip.open,.chip.pick{color:var(--sub);border-color:transparent;font-weight:400}
 .chip.late,.chip.saved{color:var(--bad)}
 .chip.sent,.chip.working{color:var(--acc);border-style:dashed}
 .chip.waiting{background:var(--acc);border-color:var(--acc);color:var(--on)}
@@ -81,7 +86,9 @@ pre{font:inherit;font-size:15px;white-space:pre-wrap;margin:0;background:var(--s
 .ans{white-space:pre-line;background:var(--soft);border-radius:8px;padding:12px 14px;width:100%}
 .ans b{display:block;font-size:13px;color:var(--sub)}
 button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 18px;border:1px solid var(--acc);border-radius:8px;background:none;color:var(--acc);cursor:pointer}
-button.main{background:var(--acc);color:var(--on)}
+button.main{position:relative;z-index:0;border-color:transparent;color:var(--on)}
+button.main::before{content:"";position:absolute;inset:-1px 7px;z-index:-1;border-radius:6px;background:var(--acc);transform:var(--tilt)}
+.in button.main{margin-left:-1px}
 button:hover{filter:brightness(1.12)}
 button:disabled{opacity:.5;cursor:default}
 .btns{display:flex;flex-wrap:wrap;gap:10px}
@@ -101,7 +108,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .g p{font-size:15px;line-height:1.45;padding:7px 0}
 .g p small{display:block;color:var(--sub);font-size:13px}
 .t{position:relative;height:100%;min-height:30px}
-.t i{position:absolute;top:50%;height:14px;margin-top:-7px;min-width:6px;border-radius:4px;background:var(--sub)}
+.t i{position:absolute;top:50%;height:14px;margin-top:-7px;min-width:6px;border-radius:3px;background:var(--sub);transform:var(--tilt)}
 .t .me{background:var(--acc)}
 .t .if{background:none;border:2px dashed var(--acc)}
 .t .fin{background:var(--fin);border:1px solid var(--fin-line)}
@@ -111,20 +118,23 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .more>summary::-webkit-details-marker{display:none}
 .log li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:5px 0;font-size:15px}
 .log time{color:var(--sub)}
-@media(max-width:620px){#hand .wide{display:none}#hand{padding:3px 9px}nav a{margin-right:16px}.row>details>summary{grid-template-columns:24px minmax(0,1fr)}.in{padding-left:0}.row>details>summary small{grid-column:2;justify-content:flex-start;flex-direction:row-reverse;justify-content:flex-end}h1{font-size:18px;gap:8px}h1 b svg{height:26px}h1 small{margin-left:17px}h1 small::before{left:-13px}#name{font-size:16px}#headline{font-size:15px}.kv>div,.g{grid-template-columns:minmax(0,1fr)}.g .t{height:26px}.g p{padding-bottom:0}}
+@media(max-width:620px){#hand .wide{display:none}#hand{padding:3px 9px}nav a{margin-right:16px}.row>details>summary{grid-template-columns:24px minmax(0,1fr)}.in{padding-left:0}.row>details>summary small{grid-column:2;justify-content:flex-start;flex-direction:row-reverse;justify-content:flex-end}h1{font-size:18px;gap:8px}h1 b svg{height:26px}h1 small{margin-left:17px}h1 small::before{left:-13px}#name{font-size:16px}#headline{font-size:16px}main h2{font-size:20px}.chip:is(.open,.pick){min-width:0;padding-inline:0}.kv>div,.g{grid-template-columns:minmax(0,1fr)}.g .t{height:26px}.g p{padding-bottom:0}}
 #guide .dots{list-style:disc;padding-left:1.3em}
 #guide .dots li{display:list-item;padding:3px 0}
 #guide .dots b{display:inline}
 .p0{--p:#c9302c;--on-p:#fff}.p1{--p:#f0a818;--on-p:#2b1d00}.p2{--p:#4f7186;--on-p:#fff}
 .p h3{display:flex;align-items:center;gap:9px;padding-bottom:7px;border-bottom:2px solid var(--p);margin-bottom:0;color:var(--ink)}
 .p li:first-child{border-top:0}
-.p h3 b{padding:1px 9px;border-radius:5px;background:var(--p);color:var(--on-p);font-size:14px}
+.p h3 b,.past .ok{position:relative;z-index:0;padding:1px 12px;background:none;font-size:14px}
+:is(.p h3 b,.past .ok)::before{content:"";position:absolute;inset:0 4px;z-index:-1;border-radius:3px;background:var(--p,var(--fin));transform:var(--tilt)}
+.p h3 b{color:var(--on-p)}
 .kind{display:inline-block;margin-right:9px;padding:1px 9px;border-radius:5px;background:#6a45a8;color:#fff;font-size:13px;line-height:1.6}
-.kind.plain{background:var(--soft);color:var(--sub);box-shadow:inset 0 0 0 1px var(--line)}
-.judge{width:100%;padding:12px 16px 14px;border-left:4px solid #6a45a8;background:color-mix(in srgb,#6a45a8 9%,var(--bg))}
+.kind.plain{background:var(--head);color:var(--sub)}
+.judge{width:100%;padding:12px 16px 14px;border-radius:8px;background:color-mix(in srgb,#6a45a8 9%,var(--bg))}
+[data-look=dark] .judge{background:color-mix(in srgb,#9d7ad8 20%,var(--bg))}
 .judge>b{font-size:15px}.judge .ax{margin-top:8px;font-size:14px;font-weight:700}
 /* 開閉の印。閉じているときは右向き、開いているときは下向き */
-:is(.row>details,.more)>summary::before{content:"";flex:none;width:24px;height:24px;border:1.5px solid var(--acc);border-radius:6px}
+:is(.row>details,.more)>summary::before{content:"";flex:none;width:24px;height:24px;border:1px solid var(--line);border-radius:6px}
 :is(.row>details,.more)>summary::after{content:"";position:absolute;left:7px;top:50%;width:7px;height:7px;margin-top:-4.5px;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(-45deg)}
 .row>details>summary::after{top:24px}
 :is(.row>details,.more)[open]>summary::after{left:8.5px;margin-top:-6px;transform:rotate(45deg)}
@@ -140,7 +150,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .pw{--p:#6b7075;--on-p:#fff}.pw .kv>div:first-child{border-top:0}
 .past{margin-top:12px}
 .past>summary{gap:9px;min-height:44px;padding:10px 0 7px;border-bottom:2px solid var(--fin-line);color:var(--ink);font-size:14px;font-weight:700}
-.past .ok{margin:0;padding:1px 9px;min-width:34px;justify-content:center;font-size:14px;line-height:1.7}
+.past .ok{margin:0;min-width:34px;justify-content:center;font-size:14px;line-height:1.7}
 .past li:first-child{border-top:0}
 /* 開閉は、見出しのすぐ隣に言葉で出す */
 #past .past>summary::before,#past .past>summary::after{content:none}
@@ -149,7 +159,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .tg::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .past[open] .tg::after{margin-top:3px;transform:rotate(-135deg)}
 .t s{position:absolute;top:0;bottom:0;width:0;border-left:2px dotted var(--sub)}
-.t .ms{width:16px;height:16px;min-width:0;margin:-8px 0 0 -7px;border-radius:2px;background:var(--ink);transform:rotate(45deg)}
+.t .ms{width:8px;height:26px;min-width:0;margin:-13px 0 0 -3px;border-radius:2px;background:var(--ink)}
 .t .ms.fin{background:var(--fin);border:1px solid var(--fin-line)}
 .t b{position:absolute;top:50%;margin:0 17px;transform:translateY(-50%);background:var(--bg);padding:0 4px;font-size:14px;line-height:1.4;white-space:nowrap}
 .stone p{font-weight:700}.stone small{font-weight:400}
@@ -411,7 +421,7 @@ function paintBoard(){
 
 /* 段取り */
 function paintPlan(){
-  /* 節目（milestone）は1日だけの予定。ひし形と日付で描き、縦の点線を全部の行に通す */
+  /* 節目（milestone）は1日だけの予定。斜めの短い線と日付で描き、縦の点線を全部の行に通す */
   const p=plan.map(([k,x])=>[k,x.milestone?{...x,end:x.start}:x]).filter(x=>num(x[1].start)!=null&&num(x[1].end)!=null);$('s-plan').hidden=!p.length;nav();
   if(!p.length){$('plan').replaceChildren();return}
   const a=Math.min(today(),...p.map(x=>num(x[1].start))),z=Math.max(today(),...p.map(x=>num(x[1].end)))+1,n=z-a,at=d=>(d-a)/n*100+'%';
