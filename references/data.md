@@ -65,12 +65,13 @@ Claudeが返す項目：`reply`（答え）、`replyLink`・`replyLinkLabel`、`
 | `kind` | `ask`（質問・報告）、`request`（ボタンでの依頼）、`done`（できた）、`reopen`（未完了に戻した）、`decide`（決めた） |
 | `text` | 届く文。「できた」と一緒に書いた結果もここに入る |
 | `at` | 押した時刻 |
+| `files` | 付けたファイル。`[{name, items:[{id, name, type}], count?, skip?}]`。`items` の `id` を `read_asset` に渡して読む。`skip` は渡せなかったもの |
 | `state` | `saved`＝まだClaudeに届いていない、`sent`＝届いた、`done`＝反映済み |
 | `error` | 届かなかった理由。`consent_required` は許可がまだ、`claude_unavailable` は受け取る会話がない |
 
 ## drafts/（欄の名前）
 
-送る前の書きかけ。欄ごとに `{v, at}` で、ボードが自動で保存する。Claudeは書き換えず、本人が送るまでは指示として扱わない。
+送る前の書きかけ。欄ごとに `{v, at}` で、ボードが自動で保存する。`a-` で始まるものは、まだ送っていない添付。Claudeは書き換えず、本人が送るまでは指示として扱わない。
 
 ## prefs/main
 

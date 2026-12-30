@@ -106,6 +106,20 @@ button:disabled{opacity:.5;cursor:default}
 .btns{display:flex;flex-wrap:wrap;gap:10px}
 textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;background:var(--bg);border:1px solid var(--sub);border-radius:8px;padding:10px 12px;resize:vertical;field-sizing:content}
 :is(a,button,input,textarea,summary):focus-visible{outline:3px solid #e39b2d;outline-offset:2px}
+.talk{display:grid;gap:10px;width:100%;border-radius:8px}
+.talk.over{outline:3px dashed var(--acc);outline-offset:5px}
+/* 「？」と吹き出し。押せる広さは44pxのまま、見た目の丸だけ小さくする */
+.talk .btns{position:relative;gap:10px 4px}.talk .btns>button+button{margin-left:6px}
+.kinds{position:relative}
+.kinds button{display:grid;place-items:center;width:44px;padding:0;border:0}
+.kinds button span{width:24px;height:24px;border:1.5px solid var(--sub);border-radius:50%;color:var(--sub);font-size:14px;line-height:21px}
+.kinds button:is(:hover,[aria-expanded=true]) span{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.tip{position:absolute;z-index:4;top:100%;left:50%;width:max-content;max-width:calc(100vw - 40px);transform:translateX(-50%);padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);box-shadow:0 4px 16px rgb(0 0 0/.18);font-size:14px;line-height:1.7;white-space:pre-line}
+@media(max-width:620px){.kinds{position:static}.tip{left:0;max-width:100%;transform:none}}
+.atts{display:grid;gap:6px;font-size:14px}.atts:empty{display:none}
+.atts>div{display:flex;align-items:center;gap:4px 10px;padding:2px 4px 2px 12px;border-radius:8px;background:var(--soft)}
+.atts>div>span{flex:1;padding:6px 0}.atts small{display:block;color:var(--sub);font-size:13px}
+.atts>p{color:var(--bad)}
 .opt{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:8px 0;cursor:pointer;width:100%}
 .opt input{width:20px;height:20px;margin:4px 0 0;accent-color:var(--acc)}
 .opt b{display:block}.opt span span{color:var(--sub);font-size:15px}
@@ -198,7 +212,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
   <h3>することは3つ</h3>
   <ol>
     <li><b>やって、「できた」を押す</b>いちばん急ぐことが「やること」の先頭に、開いた状態で出ます。手順や貼り付ける文面は、その中にあります。「できた」を押すとClaudeに届き、状況が更新されます。どこまで進んだかは、押した場所に出ます。</li>
-    <li><b>迷ったら、書いて「送る」を押す</b>質問も結果の報告も、同じ欄に書けます。Claudeの答えは同じ場所に出ます。</li>
+    <li><b>迷ったら、書いて「送る」を押す</b>質問も結果の報告も、同じ欄に書けます。資料は、欄に貼り付けるか「ファイルを付ける」で一緒に送れます。Claudeの答えは同じ場所に出ます。</li>
     <li><b>選んで、「これで決める」を押す</b>紫の「判断」が付いたものは、あなたが決めることです。選ぶときの軸も中にあります。決めた内容に合わせて、Claudeが段取りを直します。</li>
   </ol>
   <h3>知っておくこと</h3>
@@ -224,7 +238,7 @@ const $=i=>document.getElementById(i);
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k.filter(x=>x!=null&&x!==''));return e};
 const PREVIEW='previewStore' in window;
 const arr=x=>Array.isArray(x)?x:x?[x]:[];
-let db=null,cm=null,saver=null,logs=[],board={},todos=[],decisions=[],unknowns=[],plan=[],inbox=[];
+let db=null,cm=null,saver=null,store=null,logs=[],board={},todos=[],decisions=[],unknowns=[],plan=[],inbox=[];
 
 /* 書きかけは欄ごとに {v,at} で持つ。すぐブラウザに、少し待ってデータにも保存し、新しいほうを採る */
 const draft={},timers={};
@@ -305,17 +319,154 @@ async function deliver(path,node,msg,extra=[]){
   }
   check();
 }
+/* 添付。選んだときに assets へ置き、番号を書きかけと一緒に残す。送ると inbox の files に入る。
+   置けるのは文字・画像・PDF・動画だけなので、zipとWordは中の文字と画像を取り出して置く（元のファイルは渡らない） */
+const MB=2**20,LIM={file:32*MB,text:3*MB,open:100*MB,each:20};
+const TYPE={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',mp4:'video/mp4',webm:'video/webm',csv:'text/csv',md:'text/markdown',markdown:'text/markdown',json:'application/json',css:'text/css',js:'text/javascript'};
+/* 付けられるファイルの種類。「？」に乗せる、押す、Tabで移ると出る。Escか、ほかの所を押すと閉じる。
+   読み上げでは、出ていなくても「ファイルを付ける」と「？」の説明として読まれる */
+const KIND='文書：pdf、docx、md、txt、csv、json\n画像：png、jpg、gif、webp、svg\n動画：mp4、webm\nまとめて：zip';
+function hint(id,label,text){
+  const tip=el('span','tip',text),mark=el('span','','？'),set=on=>{tip.hidden=!on;b.setAttribute('aria-expanded',on)},b=btn('',()=>set(true)),box=el('span','kinds',b,tip);
+  tip.id=id;tip.setAttribute('role','tooltip');mark.setAttribute('aria-hidden','true');b.append(mark);b.setAttribute('aria-label',label);b.setAttribute('aria-describedby',id);set(false);
+  /* 指で触ったときは、直後に「離れた」も届いて閉じてしまうので、マウスのときだけ見る */
+  for(const [n,on] of [['pointerenter',true],['pointerleave',false]])box.addEventListener(n,e=>{if(e.pointerType==='mouse')set(on)});
+  b.addEventListener('focus',()=>set(true));b.addEventListener('blur',()=>set(false));box.addEventListener('shut',()=>set(false));
+  return box;
+}
+const shutTips=k=>document.querySelectorAll('.kinds').forEach(x=>{if(x!==k)x.dispatchEvent(new Event('shut'))});
+addEventListener('keydown',e=>{if(e.key==='Escape')shutTips()});addEventListener('pointerdown',e=>shutTips(e.target.closest?.('.kinds')));
+const ext=n=>/\.([^./\\]+)$/.exec(n)?.[1].toLowerCase()||'',tidy=n=>String(n).replace(/[\x00-\x1f\x7f]+/g,' ').slice(0,200);
+const no=t=>{throw{say:t}};
+/* 文字として読む。UTF-8でなければ、日本語のWindowsで作ったファイルとみなす。読めなければ null */
+function words(b){
+  const as=c=>{try{return new TextDecoder(c,{fatal:true}).decode(b)}catch(e){return null}};
+  if(b[0]===0xff&&b[1]===0xfe)return as('utf-16le');if(b[0]===0xfe&&b[1]===0xff)return as('utf-16be');
+  return b.subarray(0,8000).includes(0)?null:as('utf-8')??as('shift_jis');
+}
+/* zipの目次を読む。中身は take() を呼んだときに、合計の大きさを見ながら開く */
+function unzip(b){
+  const v=new DataView(b.buffer,b.byteOffset,b.length),out=[];let e=b.length-22,left=LIM.open;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)no('zipとして開けません。');
+  try{
+    for(let n=v.getUint16(e+10,true),p=v.getUint32(e+16,true);n--;){
+      if(v.getUint32(p,true)!==0x02014b50)throw 0;
+      const flag=v.getUint16(p+8,true),how=v.getUint16(p+10,true),size=v.getUint32(p+20,true),len=v.getUint16(p+28,true),at=v.getUint32(p+42,true),raw=b.subarray(p+46,p+46+len);
+      p+=46+len+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+      const name=tidy(words(raw)??'名前を読めないファイル');
+      if(/\/$|(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$)/.test(name))continue;
+      out.push({name,take:async()=>{
+        if(flag&1)no('パスワード付き');if(how!==0&&how!==8)no('対応していない圧縮');
+        const s=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true),body=b.subarray(s,s+size);
+        if(!how){if((left-=size)<0)no('大きすぎる');return body}
+        const rd=new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(),l=[];
+        for(let x;!(x=await rd.read()).done;){if((left-=x.value.length)<0){rd.cancel();no('大きすぎる')}l.push(x.value)}
+        return new Uint8Array(await new Blob(l).arrayBuffer());
+      }});
+    }
+  }catch(x){no('zipが壊れているか、対応していない形です。')}
+  return out;
+}
+/* Wordの文書を、見出し・箇条書き・表を残した文字にする。変更履歴は反映後の文、ふりがなは省く */
+async function docx(b){
+  const z=unzip(b),xml=async n=>{const f=z.find(x=>x.name===n);return f?new DOMParser().parseFromString(new TextDecoder().decode(await f.take()),'application/xml'):null};
+  const doc=await xml('word/document.xml');if(!doc)no('Wordの文書として開けません。');
+  const W=n=>n.localName,kid=(n,...k)=>k.reduce((a,x)=>a&&[...a.children].find(c=>W(c)===x),n),val=n=>n?.getAttribute('w:val')||'';
+  const names={};for(const s of (await xml('word/styles.xml'))?.getElementsByTagName('w:style')||[])names[s.getAttribute('w:styleId')]=val(kid(s,'name'));
+  const run=n=>[...n.children].map(c=>({t:()=>c.textContent,tab:()=>'\t',br:()=>'\n',cr:()=>'\n',Fallback:()=>'',rt:()=>'',del:()=>'',moveFrom:()=>'',pPr:()=>'',rPr:()=>'',p:()=>run(c)+'\n'}[W(c)]||(()=>run(c)))()).join('');
+  const block=n=>[...n.children].flatMap(c=>{
+    if(W(c)==='p'){const s=val(kid(c,'pPr','pStyle')),h=/^(?:heading|見出し) ?([1-6])$/i.exec(names[s]||s),x=run(c).trimEnd();return x.trim()?[(h?'#'.repeat(h[1])+' ':kid(c,'pPr','numPr')||/^list (bullet|number)/i.test(names[s]||'')?'- ':'')+x]:[]}
+    if(W(c)==='tbl')return[[...c.children].filter(x=>W(x)==='tr').map((tr,i)=>{const l=[...tr.children].filter(x=>W(x)==='tc').map(x=>block(x).join(' ').replace(/\s*\n\s*/g,' ').replace(/\|/g,'\\|'));return'| '+l.join(' | ')+' |'+(i?'':'\n|'+' --- |'.repeat(l.length))}).join('\n')];
+    return['sdt','sdtContent','ins','moveTo','customXml'].includes(W(c))?block(c):[];
+  });
+  const out=block(kid(doc.documentElement,'body')||doc.documentElement);
+  for(const [f,t] of [['footnotes','脚注'],['endnotes','文末脚注'],['comments','コメント']]){const x=await xml(`word/${f}.xml`),l=x?[...x.documentElement.children].map(n=>block(n).join(' ').trim()).filter(Boolean):[];if(l.length)out.push('## '+t,l.map(s=>'- '+s).join('\n'))}
+  return{text:out.join('\n\n')+'\n',pics:z.filter(x=>/^word\/media\//.test(x.name))};
+}
+const WHY={too_large:'大きすぎます。',quota_or_state:'このボードに置ける量を超えました。',rate_limited:'続けて送りすぎました。少し待ってから付け直してください。',upstream_auth:'claude.aiにログインし直してから付けてください。'};
+const why=e=>e?.say||(e?.code==='unsupported_type'?e.message:WHY[e?.code])||'読み込めませんでした。もう一度付けてください。';
+/* 1つのファイルを置ける形にして置き、{name,items,skip} を返す。一部だけ置けたときは、置けなかったものを skip に残す */
+async function stash(f){
+  const name=tidy(f.name||'貼り付けたファイル'),items=[],skip=[],text=[];
+  if(f.size>LIM.file)no('32MBを超えています。');if(!f.size)no('中身が空です。');
+  const put=async(n,type,data)=>{const b=new Blob([data],{type});let r;
+    try{r=await store.upload(b,{type})}catch(e){if(e?.code!=='store_unavailable')throw e;await new Promise(r=>setTimeout(r,1500));r=await store.upload(b,{type})}
+    items.push({id:r.id,name:n,type})};
+  const many=async(l,pre)=>{for(const x of l)try{if(TYPE[ext(x.name)]==null||items.length>=LIM.each)no(items.length>=LIM.each?'数が多すぎる':'渡せない形式');await put(pre+x.name,TYPE[ext(x.name)],await x.take())}catch(e){if(e?.code&&e.code!=='unsupported_type')throw e;skip.push(`${pre}${x.name}（${why(e)}）`)}};
+  const OLD=/^(doc|xls|xlsx|ppt|pptx|heic|zip|7z|rar|pages|numbers|key)$/;
+  const plain=(n,b)=>{const s=OLD.test(ext(n))?null:words(b);if(s!=null&&new Blob([s]).size>LIM.text)no('文字の量が多すぎます（3MBまで）。');return s};
+  const media=n=>/^(image|video|application\/pdf)/.test(TYPE[ext(n)]||'');
+  try{
+    const b=new Uint8Array(await f.arrayBuffer()),x=ext(name);
+    if(x==='docx'){const d=await docx(b);if(new Blob([d.text]).size>LIM.text)no('文字の量が多すぎます（3MBまで）。');await put(name+'.md','text/markdown',d.text);await many(d.pics,name+'/')}
+    else if(x==='zip'){
+      /* 文字のファイルは1つにまとめる。Claudeが1回で読め、置く数も増えない */
+      let size=0;const l=[];
+      for(const e of unzip(b)){if(media(e.name)){l.push(e);continue}
+        try{let s;const c=await e.take();if(ext(e.name)==='docx'){const d=await docx(c);s=d.text;l.push(...d.pics.map(p=>({...p,name:e.name+'/'+p.name})))}else s=plain(e.name,c);
+          if(s==null)no('渡せない形式');if((size+=new Blob([s]).size)>LIM.text)no('文字の量が多すぎます（合わせて3MBまで）。');text.push(`===== ${e.name} =====\n${s}`)}catch(q){skip.push(`${e.name}（${why(q)}）`)}}
+      if(text.length)await put(name+' の中身.txt','text/plain',text.join('\n\n'));
+      await many(l,name+'/');
+      if(!items.length)no('渡せるファイルが入っていません。'+(skip[0]||''));
+    }else if(media(name)||/^(image|video)\//.test(f.type)&&!x)await put(name,TYPE[x]||f.type,b);
+    else{const s=plain(name,b);if(s==null)no(/^(xlsx?|pptx?|doc|pages|numbers|key)$/.test(x)?'この形式は渡せません。PDFかCSVで保存し直して付けてください。':'この形式は渡せません。');await put(name,TYPE[x]||'text/plain',s)}
+  }catch(e){items.forEach(i=>store.delete(i.id).catch(()=>{}));throw e}
+  return{name,items,...(text.length>1?{count:text.length+items.length-1}:{}),...(skip.length?{skip}:{})};
+}
+const clipId=path=>'a-'+path.replace('/','-'),held=path=>arr(draft[clipId(path)]?.v),loading={},failed={};
+const redraw=path=>$(clipId(path))?.dispatchEvent(new Event('sync'));
+async function attach(path,files){
+  const l=[...files];if(!l.length)return;
+  failed[path]=[];
+  if(!store)failed[path]=['いまの開き方では、ファイルを付けられません。ブラウザのclaude.aiで開いてください。'];
+  else for(const f of l)if(held(path).length+(loading[path]||[]).length>=10)failed[path]=['1回に付けられるのは10個までです。'];else(loading[path]=loading[path]||[]).push(f);
+  redraw(path);
+  for(const f of store?l.filter(f=>loading[path]?.includes(f)):[]){
+    try{const x=await stash(f);keep(clipId(path),[...held(path),x])}catch(e){failed[path].push(`${tidy(f.name)}：${why(e)}`)}
+    loading[path]=loading[path].filter(x=>x!==f);redraw(path);
+  }
+}
+/* 入力欄に、貼り付け・ドロップ・選択の3つの付け方を足す。more は「ファイルを付ける」と並べるボタン */
+function talk(path,q,more,change){
+  const list=el('div','atts'),pick=el('input'),add=btn('ファイルを付ける',()=>pick.click()),kinds=hint('k-'+clipId(path),'付けられるファイルの種類',KIND),box=el('div','talk',q,list,el('div','btns',more,add,kinds),pick);
+  list.id=clipId(path);add.setAttribute('aria-describedby','k-'+list.id);list.setAttribute('role','status');pick.type='file';pick.multiple=true;pick.hidden=true;pick.setAttribute('aria-label','付けるファイル');
+  pick.addEventListener('change',()=>{attach(path,pick.files);pick.value=''});
+  const show=()=>{
+    add.hidden=kinds.hidden=!store;
+    list.replaceChildren(...held(path).map(x=>{const b=btn('外す',()=>{if(busy.has(path))return;keep(list.id,held(path).filter(y=>y!==x));x.items.forEach(i=>store?.delete(i.id).catch(()=>{}));redraw(path)},'txt');b.setAttribute('aria-label',x.name+'を外す');
+      return el('div','',el('span','',x.name+(x.count?`（${x.count}件）`:''),x.skip?el('small','','渡せなかったもの：'+x.skip.join('、')):''),b)}),
+      ...(loading[path]||[]).map(f=>el('div','',el('span','',tidy(f.name),el('small','','読み込み中…')))),...(failed[path]||[]).map(t=>el('p','',t)));
+    change?.();
+  };
+  list.addEventListener('sync',show);show();
+  /* 文章や表をコピーすると画像も一緒に入ることがある。文字があるときは、ふつうの貼り付けに任せる */
+  q.addEventListener('paste',e=>{const c=e.clipboardData,f=[...c?.files||[]],s=c?.getData('text/plain').trim()||'';
+    if(!f.length||c.types.includes('text/html')&&s||s&&!s.split(/[\r\n]+/).every(x=>f.some(y=>x.endsWith(y.name))))return;e.preventDefault();attach(path,f)});
+  const over=(e,on)=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();box.classList.toggle('over',on)}};
+  box.addEventListener('dragover',e=>over(e,true));box.addEventListener('dragleave',e=>over(e,false));
+  box.addEventListener('drop',e=>{over(e,false);attach(path,e.dataTransfer?.files||[])});
+  return box;
+}
+/* 欄の外に落としても、ファイルがページの代わりに開かないようにする */
+for(const n of ['dragover','drop'])addEventListener(n,e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()});
+
 /* 先に保存する。保存できたら saved() で欄を空にし、続けて届ける */
 async function send(path,kind,text,data,node,msg,saved){
   if(busy.has(path))return;
   if(!db){msg.textContent='データにつながっていないため、保存できませんでした。';return}
+  const files=kind==='request'?[]:held(path);
+  if(kind!=='request'&&loading[path]?.length){msg.textContent='ファイルを読み込んでいます。終わってから、もう一度押してください。';return}
+  if(files.length)text+='\n添付：'+files.map(x=>x.name+(x.count?`（${x.count}件）`:'')).join('、');
   busy.add(path);sending.add(path);if(data)here.add(path);
   const end=ENDS.includes(kind)&&!PREVIEW;msg.textContent=end?'':'送信中…';if(end)steps(rows[path],'sending');
-  const at=new Date().toISOString(),id=at.replace(/\D/g,'')+Math.random().toString(36).slice(2,6),item={path,kind,text,at,state:'saved'};
+  const at=new Date().toISOString(),id=at.replace(/\D/g,'')+Math.random().toString(36).slice(2,6),item={path,kind,text,at,state:'saved',...(files.length?{files}:{})};
   try{
     if(!PREVIEW)await db.doc('inbox/'+id).set(item);
     if(data)try{await db.doc(path).update(data)}catch(e){if(!PREVIEW)await db.doc('inbox/'+id).update({state:'done',error:'not_applied'}).catch(()=>{});throw e}
     saved?.();
+    if(files.length)keep(clipId(path),held(path).filter(x=>!files.some(y=>y.items[0].id===x.items[0].id)));
+    failed[path]=[];redraw(path);
     if(PREVIEW)msg.textContent='この画面にだけ残りました。Claudeにはチャットで伝えてください。';
     else await deliver(path,node,msg,[[id,item]]);
   }catch(e){msg.textContent='保存できませんでした。もう一度押してください。';if(end)steps(rows[path],phase(path,docOf(path))||'idle')}
@@ -375,9 +526,9 @@ function todoRow([id,d]){
   return row(path,JSON.stringify([d.title,d.how,d.copies,d.checks,d.warn,d.link,d.linkLabel,d.asks,d.verify,d.done,d.reply,d.replyLink,d.status==='waiting',asked,gone,ph,!!nextPath(),stuck(path).map(x=>x[0])]),
     [el('span','',KINDS.includes(d.kind)?el('b','kind plain',d.kind):'',d.title),side(path,d,d.done?'done':'','open',gone?'':d.who,gone)],
     r=>{
-      const q=field('q-'+id,'Claudeに聞く、結果を伝える'),ask=btn('送る',()=>{const v=q.value.trim();if(!v){q.focus();return}
-        send(path,'ask',`【質問・報告】「${d.title}」\n${v}`,null,r.li,r.msg,()=>clear(q,v))});
-      const show=()=>{ask.hidden=!q.value.trim()};show();q.addEventListener('input',show);q.addEventListener('sync',show);
+      const q=field('q-'+id,'Claudeに聞く、結果を伝える'),ask=btn('送る',()=>{const v=q.value.trim();if(!v&&!held(path).length){q.focus();return}
+        send(path,'ask',`【質問・報告】「${d.title}」${v?'\n'+v:''}`,null,r.li,r.msg,()=>clear(q,v))});
+      const show=()=>{ask.disabled=!q.value.trim()&&!held(path).length};q.addEventListener('input',show);q.addEventListener('sync',show);
       const fin=btn(ph?'取り消す':d.done?'未完了に戻す':'できた',()=>{if(!ph)tall(r,fin);const v=q.value.trim(),done=!d.done;
         send(path,done?'done':'reopen',done?`【できた】「${d.title}」${v?'\n'+v:''}${d.verify?'\n実物を見て確かめてください。':''}`:`【未完了に戻した】「${d.title}」${v?'\n'+v:''}`,
           {done,doneAt:done?new Date().toISOString():'',status:'open'},r.li,r.msg,()=>{if(v)clear(q,v)})},ph?'txt':d.done?'fin':'main fin');fin.id=(ph?'u-':'f-')+id;
@@ -387,7 +538,7 @@ function todoRow([id,d]){
       return [d.warn&&!gone?el('p','warn',d.warn):'',send2,answer(d),arr(d.how).length?el('ol','',...arr(d.how).map(x=>el('li','',x))):'',
         d.link?link(d.link,d.linkLabel):'',...arr(d.copies).map(copy),
         arr(d.checks).length?el('div','',el('b','','終わる前に確かめる'),el('ul','',...arr(d.checks).map(x=>el('li','',x)))):'',
-        box,r.msg,PREVIEW?'':q,PREVIEW?'':ask];
+        box,r.msg,PREVIEW?'':talk(path,q,ask,show)];
     });
 }
 const groups=T.p.map((t,i)=>{const n=el('div','p p'+i,el('h3','',el('b','','P'+i),t),el('ul'));return n});
@@ -439,14 +590,14 @@ function decisionRow([id,d]){
         const c=box.querySelector(':checked')?.id.slice(('c-'+id+'-').length),o=opts.find(x=>x.id===c);
         if(!o){r.msg.textContent='選択肢を1つ選んでください。';return}
         const n=note.value.trim(),now=new Date();
-        if(ph&&c===d.choice&&n===(d.note||'')){r.msg.textContent='選び直すか、補足を書き換えてから押してください。';return}
+        if(ph&&c===d.choice&&n===(d.note||'')&&!held(path).length){r.msg.textContent='選び直すか、補足を書き換えてから押してください。';return}
         if(!ph)tall(r,go);
         send(path,'decide',`【判断】${d.title}\n選択：${o.label}${n?'\n補足：'+n:''}`,{choice:c,note:n,decidedAt:now.toISOString(),status:'open'},r.li,r.msg,()=>{keep('c-'+id,'',+now);keep(note.id,'',+now)})},ph?'txt':fixed?'fin':'main fin');go.id=(ph?'u-':'g-')+id;
       const ok=d.status==='waiting'?btn('確認しました',()=>db.doc(path).update({status:fixed?'done':'open'}).catch(()=>{r.msg.textContent='保存できませんでした。もう一度押してください。'}),'main'):'';
       const axis=arr(d.axis),judge=gone?'':el('div','judge',el('b','','あなたが決めることです'),d.body?el('p','',d.body):'',
         axis.length?el('p','ax','選ぶときの軸'):'',axis.length?el('ul','',...axis.map(x=>el('li','',x))):'');
       const [send2,box2]=ph?afterward(path,r,ph,T.did,'g-'+id,go,ok):[resend(path,r),before(r,gone||fixed,ok,go)];
-      return [send2,answer(d),judge,box,d.why?el('p','sub','おすすめの理由：'+d.why):'',note,box2,r.msg];
+      return [send2,answer(d),judge,box,d.why?el('p','sub','おすすめの理由：'+d.why):'',PREVIEW?note:talk(path,note),box2,r.msg];
     });
 }
 function paintUnknowns(){
@@ -614,6 +765,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){Object.key
 (async()=>{
   nav();
   const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+  use('assets').then(a=>{store=a;for(const k in rows)redraw(k)});
   use('downloads').then(d=>{saver=d});
   use('comments').then(c=>{cm=c;check()});
   db=await use('db');

@@ -144,8 +144,8 @@ class Cloud:
                 m = d if x["op"] == "set" else {k: v for k, v in {**now["data"], **d}.items() if v != {"__delete__": True}}
                 self.docs[x["path"]] = {"version": now["version"] + 1, "data": m}
 
-    def press(self, i, path, kind, text, state="sent", **data):
-        self.docs[f"inbox/{i}"] = {"version": 1, "data": {"path": path, "kind": kind, "text": text, "at": i, "state": state}}
+    def press(self, i, path, kind, text, state="sent", files=None, **data):
+        self.docs[f"inbox/{i}"] = {"version": 1, "data": {"path": path, "kind": kind, "text": text, "at": i, "state": state, **({"files": files} if files else {})}}
         x = self.docs[path]
         self.docs[path] = {"version": x["version"] + 1, "data": {**x["data"], **data}}
 
@@ -222,6 +222,12 @@ class RoundTrip(unittest.TestCase):
         code, out = self.c.patch(set={"todos/t01": {"reply": "窓口は15時までです。"}})
         self.c.write(out)
         self.assertEqual(self.c["todos/t01"]["status"], "waiting")
+
+    def test_添付の番号と渡せなかったものを並べる(self):
+        self.c.press("1", "todos/t01", "ask", "【質問・報告】\n添付：資料.zip", files=[{"name": "資料.zip", "items": [{"id": "abc123", "name": "資料.zip の中身.txt", "type": "text/plain"}], "skip": ["表.xlsx（渡せない形式）"]}])
+        out = self.c.pull()[1]
+        for t in ("添付｜資料.zip の中身.txt｜text/plain｜abc123", "渡せなかったもの｜表.xlsx", "read_asset"):
+            self.assertIn(t, out)
 
     def test_書き忘れを知らせる(self):
         self.c.press("1", "todos/t01", "done", "【できた】", done=True)
