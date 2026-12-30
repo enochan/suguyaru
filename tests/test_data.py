@@ -1,5 +1,5 @@
 """データまわりの試験。python -m unittest discover -s tests で、画面の試験と一緒に動く"""
-import contextlib, copy, datetime, io, json, pathlib, sys, tempfile, unittest
+import contextlib, copy, datetime, io, json, pathlib, re, sys, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -302,6 +302,14 @@ class Sample(unittest.TestCase):
             err, warn = rules.check(board.sample(t), t)
             self.assertEqual(err, [], t)
             self.assertTrue(all("祝日" in w for w in warn), (t, warn))
+
+
+class Version(unittest.TestCase):
+    def test_番号と変更履歴がそろっている(self):
+        v = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertRegex(v, r"^\d+\.\d+\.\d+$")
+        heads = re.findall(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
+        self.assertEqual([h for h in heads if h != "未リリース"][0], v)
 
 
 if __name__ == "__main__":

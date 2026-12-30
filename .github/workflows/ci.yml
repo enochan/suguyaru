@@ -1,0 +1,44 @@
+# 試験を動かす。mainに新しい番号が入ったら、タグとリリースも作る
+name: 試験とリリース
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest tests/test_data.py
+      # Chromeがないと画面の試験は飛ばされて合格になるので、先に確かめる
+      - run: google-chrome --version
+      - run: python3 -m unittest tests/test_screen.py
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: release
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: タグとリリースを作る
+        run: |
+          v=$(cat VERSION)
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v"; then
+            echo "v$v は出したので、何もしない"
+            exit 0
+          fi
+          awk -v h="## $v" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          git archive --prefix=suguyaru/ -o "$RUNNER_TEMP/suguyaru-$v.zip" HEAD
+          gh release create "v$v" "$RUNNER_TEMP/suguyaru-$v.zip" --target "$GITHUB_SHA" --title "v$v" --notes-file "$RUNNER_TEMP/notes.md"

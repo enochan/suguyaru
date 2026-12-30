@@ -10,6 +10,7 @@
   board.py apply   作業フォルダ                         patch.json を点検し、書き込む一覧を作る
   board.py preview board.json（state.jsonも可） 控え.html   手元で見られるHTMLを作る
   board.py sample  board.json                           日付を今日に合わせた見本のデータを書き出す
+  board.py --version                                    入っている版を出す
 
 どれも --today 2027-01-12 で今日の日付を変えられる。終了コードは 0＝できた、1＝直すことがある、2＝使い方の間違い。
 """
@@ -67,9 +68,11 @@ def preview(data, out, today):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    ver = pathlib.Path(__file__).resolve().parent.parent / "VERSION"
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("cmd", choices=["intake", "days", "check", "start", "pull", "apply", "preview", "sample"])
     a.add_argument("args", nargs="+")
+    a.add_argument("--version", action="version", version=ver.read_text(encoding="utf-8").strip() if ver.exists() else "不明（VERSIONがない）")
     a.add_argument("--today", default="")
     a.add_argument("--intake")
     a.add_argument("--sample", action="store_true")
