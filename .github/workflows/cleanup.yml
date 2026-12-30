@@ -1,0 +1,41 @@
+# マージしたプルリクエストのブランチを消す。
+# GitHubの設定の自動削除は、版を出したときにdevまで消すおそれがあるので使わない
+name: マージ済みブランチの片付け
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  delete:
+    if: >-
+      github.event.pull_request.merged
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && !contains(fromJSON('["main", "dev"]'), github.head_ref)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.head_ref }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: ブランチを消す
+        run: |
+          now=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
+          if [ "$now" != "$SHA" ]; then
+            echo "もう消えているか、マージのあとに変更が足されているので、何もしない"
+            exit 0
+          fi
+          used=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" | jq '[.[] | select(.head.ref == env.BRANCH or .base.ref == env.BRANCH)] | length')
+          if [ "$used" != 0 ]; then
+            echo "ほかのプルリクエストが使っているので、何もしない"
+            exit 0
+          fi
+          git push --force-with-lease="refs/heads/$BRANCH:$SHA" origin ":refs/heads/$BRANCH"
