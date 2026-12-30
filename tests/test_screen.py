@@ -47,7 +47,7 @@ DOCX = packed({
     + "<w:tbl><w:tr><w:tc>" + P % ("", "品名") + "</w:tc><w:tc>" + P % ("", "数") + "</w:tc></w:tr></w:tbl></w:body></w:document>",
     "word/comments.xml": f"<w:comments {NS}><w:comment>" + P % ("", "要確認") + "</w:comment></w:comments>",
     "word/media/image1.png": PNG})
-ZIP = packed({"資料/メモ.txt": "会場は3階".encode("shift_jis"), "a.md": "# 手順", "図.png": PNG, "表.xlsx": b"PK\0\0", "__MACOSX/._a.md": b"\0", "申込.docx": DOCX})
+ZIP = packed({"資料/メモ.txt": "会場は3階".encode("shift_jis"), "a.md": "# 手順", "図.png": PNG, "表.xlsx": b"PK\0\0", "録画.MP4": b"\0\0", "__MACOSX/._a.md": b"\0", "申込.docx": DOCX})
 
 
 def link(body):
@@ -110,10 +110,12 @@ CASES = {
     "Wordは見出しと表を残した文字になる": (f"PASTE($i('q-t01'),[F('見積.docx','{b64(DOCX)}')]);await LOAD('todos-t01');return UP.map(x=>[x.type,x.type==='image/png'?'':x.text])",
                             OK, [["text/markdown", "# 見積の件\n\n- 700部\n\n残る\n\n| 品名 | 数 |\n| --- | --- |\n\n## コメント\n\n- 要確認\n"], ["image/png", ""]], None),
     "zipは中身をまとめて渡し、渡せないものを知らせる": (f"PASTE($i('q-t01'),[F('資料.zip','{b64(ZIP)}')]);await LOAD('todos-t01');const a=draftOf('a-todos-t01')[0];return{{名前:a.items.map(x=>x.name),件数:a.count,skip:a.skip,中:['===== 資料/メモ.txt =====\\n会場は3階','# 手順','# 見積の件'].every(t=>UP[0].text.includes(t)),欄:ATT('todos-t01').includes('渡せなかったもの：表.xlsx')}}".replace("draftOf('a-todos-t01')", "JSON.parse(Object.entries(localStorage).find(x=>x[0].endsWith('#a-todos-t01'))[1]).v"),
-                            OK, {"名前": ["資料.zip の中身.txt", "資料.zip/図.png", "資料.zip/申込.docx/word/media/image1.png"], "件数": 5, "skip": ["表.xlsx（渡せない形式）"], "中": True, "欄": True}, None),
+                            OK, {"名前": ["資料.zip の中身.txt", "資料.zip/図.png", "資料.zip/申込.docx/word/media/image1.png"], "件数": 5, "skip": ["表.xlsx（渡せない形式）", "録画.MP4（動画は付けられません。）"], "中": True, "欄": True}, None),
     "文章の貼り付けは、いつもどおり": (f"const f=[F('image.png','{b64(PNG)}','image/png')];const a=PASTE($i('q-t01'),f,'コピーした文章'),b=PASTE($i('q-t01'),f);await LOAD('todos-t01');return[a,b,UP.length]", OK, [False, True, 1], None),
     "読めないファイルは理由を出し、外すと消える": (f"const r=OPEN(R('会場に電話')),q=$i('q-t01');PASTE(q,[F('表.xlsx','UEsDBAAA'),F('壊れた.zip','AAAA'),F('a.txt','YQ==')]);await LOAD('todos-t01');const a=ATT('todos-t01');B(r,'外す').click();await W(100);return{{理由:a.includes('PDFかCSV')&&a.includes('zipとして開けません'),消した:UP.at(-1),送れない:B(r,'送る').disabled}}",
                             OK, {"理由": True, "消した": {"消した": "x0"}, "送れない": True}, None),
+    "動画は付けられない": ("PASTE($i('q-t01'),[F('a.mp4','AAAA','video/mp4'),F('b.MOV','AAAA','video/quicktime'),F('録画','AAAA','video/webm'),F('c.ts','YQ==','video/mp2t')]);await LOAD('todos-t01');return{断った:ATT('todos-t01').split('動画は付けられません').length-1,置いた:UP.map(x=>x.text),一覧:$i('k-a-todos-t01').textContent.includes('動画')}",
+                            OK, {"断った": 3, "置いた": ["a"], "一覧": False}, None),
     "判断とできたにも付けられる": ("const d=OPEN(R('会場が取れなかったら'));$i('c-d01-online').click();PASTE($i('n-d01'),[F('a.txt','YQ==')]);await LOAD('decisions-d01');B(d,'これで決める').click();await W(600);const a=FILES()[0].name,r=R('会場に電話');PASTE($i('q-t01'),[F('b.txt','Yg==')]);await LOAD('todos-t01');B(r,'できた').click();await W(600);return[a,FILES()[0].name,IN().at(-1).kind]", OK, ["a.txt", "b.txt", "done"], None),
     "読み込み中は送らずに待つ": ("const r=OPEN(R('会場に電話')),up=AS.upload;AS.upload=async(...a)=>{await W(1000);return up(...a)};PASTE($i('q-t01'),[F('a.txt','YQ==')]);await W(100);B(r,'できた').click();await W(200);const n=IN().length;await LOAD('todos-t01');B(r,'できた').click();await W(500);return[n,FILES()[0].name]", OK, [0, "a.txt"], None),
     "引き継ぎの資料": ("let g;DL.save=async x=>{g=x;return{status:'saved'}};$i('hand').click();await W(200);return{md:/\\.md$/.test(g.filename),節:['いまの状況','概要','これからやること','待っている返事','まだ分からないこと','段取り','終わったこと'].filter(t=>!g.data.includes('## '+t)),リンク:g.data.includes('[企画書](https://example.com/plan)')}", OK, {"md": True, "節": [], "リンク": True}, None),

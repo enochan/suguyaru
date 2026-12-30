@@ -320,12 +320,13 @@ async function deliver(path,node,msg,extra=[]){
   check();
 }
 /* 添付。選んだときに assets へ置き、番号を書きかけと一緒に残す。送ると inbox の files に入る。
-   置けるのは文字・画像・PDF・動画だけなので、zipとWordは中の文字と画像を取り出して置く（元のファイルは渡らない） */
+   渡すのは文字・画像・PDFだけなので、zipとWordは中の文字と画像を取り出して置く（元のファイルは渡らない） */
 const MB=2**20,LIM={file:32*MB,text:3*MB,open:100*MB,each:20};
-const TYPE={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',mp4:'video/mp4',webm:'video/webm',csv:'text/csv',md:'text/markdown',markdown:'text/markdown',json:'application/json',css:'text/css',js:'text/javascript'};
+const TYPE={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',csv:'text/csv',md:'text/markdown',markdown:'text/markdown',json:'application/json',css:'text/css',js:'text/javascript'};
+const VIDEO=/^(mp4|m4v|mov|webm|avi|mkv|wmv|mpe?g|3gp|flv)$/,NOVIDEO='動画は付けられません。';
 /* 付けられるファイルの種類。「？」に乗せる、押す、Tabで移ると出る。Escか、ほかの所を押すと閉じる。
    読み上げでは、出ていなくても「ファイルを付ける」と「？」の説明として読まれる */
-const KIND='文書：pdf、docx、md、txt、csv、json\n画像：png、jpg、gif、webp、svg\n動画：mp4、webm\nまとめて：zip';
+const KIND='文書：pdf、docx、md、txt、csv、json\n画像：png、jpg、gif、webp、svg\nまとめて：zip';
 function hint(id,label,text){
   const tip=el('span','tip',text),mark=el('span','','？'),set=on=>{tip.hidden=!on;b.setAttribute('aria-expanded',on)},b=btn('',()=>set(true)),box=el('span','kinds',b,tip);
   tip.id=id;tip.setAttribute('role','tooltip');mark.setAttribute('aria-hidden','true');b.append(mark);b.setAttribute('aria-label',label);b.setAttribute('aria-describedby',id);set(false);
@@ -389,6 +390,7 @@ const why=e=>e?.say||(e?.code==='unsupported_type'?e.message:WHY[e?.code])||'読
 /* 1つのファイルを置ける形にして置き、{name,items,skip} を返す。一部だけ置けたときは、置けなかったものを skip に残す */
 async function stash(f){
   const name=tidy(f.name||'貼り付けたファイル'),items=[],skip=[],text=[];
+  if(ext(name)?VIDEO.test(ext(name)):/^video\//.test(f.type))no(NOVIDEO+'要る場面を画像にして付けてください。');
   if(f.size>LIM.file)no('32MBを超えています。');if(!f.size)no('中身が空です。');
   const put=async(n,type,data)=>{const b=new Blob([data],{type});let r;
     try{r=await store.upload(b,{type})}catch(e){if(e?.code!=='store_unavailable')throw e;await new Promise(r=>setTimeout(r,1500));r=await store.upload(b,{type})}
@@ -396,7 +398,7 @@ async function stash(f){
   const many=async(l,pre)=>{for(const x of l)try{if(TYPE[ext(x.name)]==null||items.length>=LIM.each)no(items.length>=LIM.each?'数が多すぎる':'渡せない形式');await put(pre+x.name,TYPE[ext(x.name)],await x.take())}catch(e){if(e?.code&&e.code!=='unsupported_type')throw e;skip.push(`${pre}${x.name}（${why(e)}）`)}};
   const OLD=/^(doc|xls|xlsx|ppt|pptx|heic|zip|7z|rar|pages|numbers|key)$/;
   const plain=(n,b)=>{const s=OLD.test(ext(n))?null:words(b);if(s!=null&&new Blob([s]).size>LIM.text)no('文字の量が多すぎます（3MBまで）。');return s};
-  const media=n=>/^(image|video|application\/pdf)/.test(TYPE[ext(n)]||'');
+  const media=n=>/^(image|application\/pdf)/.test(TYPE[ext(n)]||'');
   try{
     const b=new Uint8Array(await f.arrayBuffer()),x=ext(name);
     if(x==='docx'){const d=await docx(b);if(new Blob([d.text]).size>LIM.text)no('文字の量が多すぎます（3MBまで）。');await put(name+'.md','text/markdown',d.text);await many(d.pics,name+'/')}
@@ -404,12 +406,12 @@ async function stash(f){
       /* 文字のファイルは1つにまとめる。Claudeが1回で読め、置く数も増えない */
       let size=0;const l=[];
       for(const e of unzip(b)){if(media(e.name)){l.push(e);continue}
-        try{let s;const c=await e.take();if(ext(e.name)==='docx'){const d=await docx(c);s=d.text;l.push(...d.pics.map(p=>({...p,name:e.name+'/'+p.name})))}else s=plain(e.name,c);
+        try{if(VIDEO.test(ext(e.name)))no(NOVIDEO);let s;const c=await e.take();if(ext(e.name)==='docx'){const d=await docx(c);s=d.text;l.push(...d.pics.map(p=>({...p,name:e.name+'/'+p.name})))}else s=plain(e.name,c);
           if(s==null)no('渡せない形式');if((size+=new Blob([s]).size)>LIM.text)no('文字の量が多すぎます（合わせて3MBまで）。');text.push(`===== ${e.name} =====\n${s}`)}catch(q){skip.push(`${e.name}（${why(q)}）`)}}
       if(text.length)await put(name+' の中身.txt','text/plain',text.join('\n\n'));
       await many(l,name+'/');
       if(!items.length)no('渡せるファイルが入っていません。'+(skip[0]||''));
-    }else if(media(name)||/^(image|video)\//.test(f.type)&&!x)await put(name,TYPE[x]||f.type,b);
+    }else if(media(name)||/^image\//.test(f.type)&&!x)await put(name,TYPE[x]||f.type,b);
     else{const s=plain(name,b);if(s==null)no(/^(xlsx?|pptx?|doc|pages|numbers|key)$/.test(x)?'この形式は渡せません。PDFかCSVで保存し直して付けてください。':'この形式は渡せません。');await put(name,TYPE[x]||'text/plain',s)}
   }catch(e){items.forEach(i=>store.delete(i.id).catch(()=>{}));throw e}
   return{name,items,...(text.length>1?{count:text.length+items.length-1}:{}),...(skip.length?{skip}:{})};
