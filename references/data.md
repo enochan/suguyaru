@@ -48,7 +48,7 @@ Claudeが返す項目：`reply`（答え）、`replyLink`・`replyLinkLabel`、`
 
 ## plan/p01 …
 
-`order`, `name`, `start`, `end`, `who`, `mine`（本人が動く期間なら `true`）, `maybe`（見込みなら `true`）, `done`, `note`。1日で終わるものは `start` と `end` を同じにする。
+`order`, `name`, `start`, `end`, `who`, `mine`（本人が動く期間なら `true`）, `maybe`（見込みなら `true`）, `done`, `note`（備考）。祝日は図に帯で出るので、`note` に書かない。1日で終わるものは `start` と `end` を同じにする。
 節目の日（提出、公開、開催、回答の締切など、ずれるとほかの予定も動く日）には `milestone: true` を付け、`start` にその日を入れる。`end` は要らない。斜めの短い線と日付で描かれ、縦の点線がほかの行にも通る。多いと目立たなくなるので、1〜4個にする。
 
 ## log/main

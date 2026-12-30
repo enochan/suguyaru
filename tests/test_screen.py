@@ -4,7 +4,7 @@ import base64, concurrent.futures, contextlib, copy, html, http.server, io, json
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.dont_write_bytecode = True
-import board
+import board, days
 
 SAMPLE = json.loads((ROOT / "references" / "sample-board.json").read_text(encoding="utf-8"))
 PLACES = [os.environ.get("CHROME"), *map(shutil.which, ("google-chrome", "chromium", "chrome", "msedge")),
@@ -127,6 +127,10 @@ CASES = {
                             OK, [["P0", True, True, True, True], ["P1", True, True, True, True], ["P2", True, True, True, True]], None),
     "すべて閉じると、見ていた行は見えるところに残る": ("const s=$i('shut'),o=[s.disabled];document.querySelectorAll('#s-todo details').forEach(d=>d.open=true);const r=R('申込フォームを作る');r.scrollIntoView({block:'start',behavior:'instant'});scrollBy({top:120,behavior:'instant'});await W(100);s.click();await W(200);const y=r.getBoundingClientRect(),h=r.closest('.p').firstChild.getBoundingClientRect();o.push(document.querySelectorAll('#s-todo details[open]').length,s.disabled,y.top>=h.bottom-2&&y.bottom<innerHeight);r.querySelector('summary').click();await W(100);return[...o,s.disabled]", OK, [False, 0, True, True, False], None),
     "ページ内の移動の名前に、ボタンの文字が混ざらない": ("return $i('nav').firstChild.textContent", OK, "やること", None),
+    "段取りの祝日は days.py と同じ": ("const o=[];for(let y=2022;y<2100;y++)o.push(...[...holidays(y)].sort((a,b)=>a[0]-b[0]).map(([d,t])=>new Date(d*864e5).toISOString().slice(0,10)+t));return o", OK,
+                            [f"{d}{t}" for y in range(days.FIRST, days.LAST + 1) for d, t in sorted(days.holidays(y).items())], None),
+    "段取りは日付が図、担当が札、備考がアイコン付き": ("const g=[...document.querySelectorAll('#plan .g')].find(x=>x.textContent.includes('会場の返事待ち')),m=g.querySelector('.memo');return{日付:g.querySelector('.t em').textContent,担当:g.querySelector('.who').textContent,備考:m.textContent,印:m.querySelector('svg').getAttribute('aria-label'),祝日:document.querySelector('.offs').textContent,帯:g.querySelectorAll('q').length}", OK,
+                            {"日付": "1/6〜1/14", "担当": "会場", "備考": "電話でも聞く", "印": "備考", "祝日": "祝日：1/1 元日、1/11 成人の日、2/11 建国記念の日", "帯": 3}, edit("plan/p02", note="1/11（月）成人の日、電話でも聞く")),
     "文字が極太にならない": ("return[...document.body.querySelectorAll('*')].filter(e=>getComputedStyle(e).fontWeight>700).map(e=>e.className||e.tagName)", OK, [], None),
     "P0からP2の振り分けがコードと同じ": ("return[...document.querySelectorAll('#todos .p')].map(g=>[...g.querySelectorAll('li.row')].length)", OK, "level", None),
 }

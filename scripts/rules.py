@@ -199,7 +199,7 @@ def check(data, today=None):
             elif not d.get("done") and not d.get("mine") and (b - a).days <= 31 and days.FIRST <= a.year <= b.year <= days.LAST:
                 off = [x for x in days.off_days(a, b) if x.partition("（")[0] not in d.get("note", "")]
                 if off:
-                    warn.append(f"{path}: 期間に祝日がある（{'、'.join(off)}）。日数に響くなら note に書く")
+                    warn.append(f"{path}: 期間に祝日がある（{'、'.join(off)}）。図には帯で出るので note には書かない。日数に響くなら期間を見直す")
     if len(live) > 12:
         warn.append(f"未完了のやることと判断が{len(live)}件ある。まとめるか、先のものを段取りに移す")
     if stones > 4:

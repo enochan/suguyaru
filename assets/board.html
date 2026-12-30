@@ -199,6 +199,19 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .t .ms.fin{background:var(--fin);border:1px solid var(--fin-line)}
 .t b{position:absolute;top:50%;margin:0 17px;transform:translateY(-50%);background:var(--bg);padding:0 4px;font-size:14px;line-height:1.4;white-space:nowrap}
 .stone p{font-weight:700}.stone small{font-weight:400}
+/* 段取りの行。左は名前、担当、備考。日付は棒の上、祝日は縦の薄い帯 */
+.g+.g .t{min-height:52px}
+.g+.g .t i:not(.ms){top:calc(50% + 2px);margin:0}
+.t em{position:absolute;top:calc(50% - 21px);padding:0 4px 0 0;background:var(--bg);font-size:13px;line-height:1.4;font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t q{position:absolute;top:0;bottom:0;background:var(--head);quotes:none}
+.g p .tags{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:5px}
+.who,.may{padding:0 8px;border:1px solid var(--head);border-radius:5px;background:var(--head);color:var(--ink);font-size:12px;line-height:19px}
+.may{border:1px dashed var(--acc);background:none}
+.g p .memo{display:grid;grid-template-columns:15px minmax(0,1fr);gap:5px;margin-top:4px;line-height:1.5}
+.memo svg{display:block;width:15px;height:15px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.offs{display:flex;gap:8px;margin-top:10px;color:var(--sub);font-size:13px;line-height:1.5}
+.offs::before{content:"";flex:none;width:12px;height:16px;margin-top:2px;border:1px solid var(--line);background:var(--head)}
+@media(max-width:620px){.g+.g .t{height:52px;margin-top:4px}}
 </style>
 </head>
 <body>
@@ -646,6 +659,17 @@ function paintBoard(){
   nav();
 }
 
+/* 日本の祝日。決まりは scripts/days.py と同じにする（試験で見比べる） */
+const DAY=(y,m,d)=>Date.UTC(y,m-1,d)/864e5,WD=n=>new Date(n*864e5).getUTCDay();
+function holidays(y){
+  if(y<2022||y>2099)return new Map();
+  const mon=(m,n)=>{const d=DAY(y,m,1);return d+(8-WD(d))%7+7*(n-1)},eq=(m,k)=>DAY(y,m,Math.floor(k+.242194*(y-1980)-Math.floor((y-1980)/4)));
+  const b=new Map([[DAY(y,1,1),'元日'],[mon(1,2),'成人の日'],[DAY(y,2,11),'建国記念の日'],[DAY(y,2,23),'天皇誕生日'],[eq(3,20.8431),'春分の日'],[DAY(y,4,29),'昭和の日'],[DAY(y,5,3),'憲法記念日'],[DAY(y,5,4),'みどりの日'],[DAY(y,5,5),'こどもの日'],[mon(7,3),'海の日'],[DAY(y,8,11),'山の日'],[mon(9,3),'敬老の日'],[eq(9,23.2488),'秋分の日'],[mon(10,2),'スポーツの日'],[DAY(y,11,3),'文化の日'],[DAY(y,11,23),'勤労感謝の日']]),o=new Map(b);
+  for(const d of b.keys()){if(WD(d)===0){let n=d+1;while(b.has(n))n++;o.set(n,'振替休日')}if(b.has(d+2)&&!o.has(d+1))o.set(d+1,'国民の休日')}
+  return o;
+}
+const MEMO='<svg viewBox="0 0 24 24" role="img" aria-label="備考"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h4"/></svg>';
+
 /* 段取り */
 function paintPlan(){
   /* 節目（milestone）は1日だけの予定。斜めの短い線と日付で描き、縦の点線を全部の行に通す */
@@ -654,15 +678,23 @@ function paintPlan(){
   const a=Math.min(today(),...p.map(x=>num(x[1].start))),z=Math.max(today(),...p.map(x=>num(x[1].end)))+1,n=z-a,at=d=>(d-a)/n*100+'%';
   const step=[1,7,14,28,56,91].find(s=>n/s<=6)||182,head=el('div','t'),days=[...new Set(p.filter(x=>x[1].milestone).map(x=>num(x[1].start)))];
   for(let d=a;d<z-step*.4;d+=step){const s=el('span','',md(d));s.style.left=at(d);head.append(s)}
+  /* 祝日の帯。期間が長いと細すぎて読めないので、120日までのときだけ引く。帯にした祝日は、備考に書いてあっても繰り返さない */
+  const off=[];if(n<=120)for(let y=new Date(a*864e5).getUTCFullYear();y<=new Date((z-1)*864e5).getUTCFullYear();y++)off.push(...[...holidays(y)].filter(([d])=>d>=a&&d<z));
+  off.sort((b,c)=>b[0]-c[0]);
+  const shown=new Set(off.map(([d,t])=>mdw(d)+t)),memo=s=>String(s||'').split('、').filter(w=>!shown.has(w.trim())).join('、');
   $('plan').replaceChildren(el('div','g',el('p'),head),...p.map(([,x])=>{
     const s=num(x.start),e=num(x.end),t=el('div','t'),u=el('u');u.style.left=at(today()+.5);
-    t.append(...days.map(d=>{const l=el('s');l.style.left=at(d+.5);return l}),u);
+    t.append(...off.map(([d])=>{const q=el('q');q.style.left=at(d);q.style.width=100/n+'%';return q}),...days.map(d=>{const l=el('s');l.style.left=at(d+.5);return l}),u);
     if(x.milestone){
       const m=el('i','ms'+(x.done?' fin':'')),b=el('b','',mdw(s)),end=(s-a)/n>.6;m.style.left=at(s+.5);b.style[end?'right':'left']=end?(1-(s+.5-a)/n)*100+'%':at(s+.5);b.className=end?'l':'';t.append(m,b);
     }else{
-      const i=el('i',[x.maybe?'if':x.mine?'me':'',x.done?'fin':''].join(' '));i.style.left=at(s);i.style.width=(e-s+1)/n*100+'%';t.append(i);
+      const i=el('i',[x.maybe?'if':x.mine?'me':'',x.done?'fin':''].join(' '));i.style.left=at(s);i.style.width=(e-s+1)/n*100+'%';
+      const m=el('em','',s===e?md(s):md(s)+'〜'+md(e)),end=(s-a)/n>.6;m.style[end?'right':'left']=end?(1-(e+1-a)/n)*100+'%':at(s);t.append(i,m);
     }
-    return el('div','g'+(x.milestone?' stone':''),el('p','',x.done?okMark():'',x.name,el('small','',[x.milestone?'節目':'',s===e?md(s):md(s)+'〜'+md(e),x.who,x.note,x.maybe?'見込み':''].filter(Boolean).join('　'))),t)}));
+    const tags=[x.who?el('span','who',x.who):'',x.maybe?el('span','may','見込み'):''].filter(Boolean),v=memo(x.note),nt=v?el('small','memo'):'';
+    if(nt){nt.innerHTML=MEMO;nt.append(el('span','',v))}
+    return el('div','g'+(x.milestone?' stone':''),el('p','',x.done?okMark():'',x.name,tags.length?el('small','tags',...tags):'',nt),t)}),
+    off.length?el('p','offs','祝日：'+off.map(([d,t])=>md(d)+' '+t).join('、')):'');
 }
 
 /* 引き継ぎ資料。いまのデータから、ほかのAIがそのまま読めるmdを作る */
