@@ -69,11 +69,11 @@ summary{cursor:pointer}
 .row>details>summary small{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 10px;font-size:14px;font-weight:400;color:var(--sub)}
 .chip{display:inline-flex;justify-content:center;gap:5px;min-width:88px;padding:2px 9px;border:1px solid;border-radius:6px;font-size:13px;font-weight:700;line-height:1.5}
 /* まだ何も起きていない行の札は、枠を出さずに静かにする */
-.chip.open,.chip.pick{color:var(--sub);border-color:transparent;font-weight:400}
+.chip:is(.open,.pick,.unsure,.guess){color:var(--sub);border-color:transparent;font-weight:400}
 .chip.late,.chip.saved{color:var(--bad)}
 .chip.sent,.chip.working{color:var(--acc);border-style:dashed}
 .chip.waiting{background:var(--acc);border-color:var(--acc);color:var(--on)}
-.chip.done,.chip.fixed{background:#2e7d4f;border-color:#2e7d4f;color:#fff}
+.chip:is(.done,.fixed,.known){background:#2e7d4f;border-color:#2e7d4f;color:#fff}
 .late,.row>details>summary .late{color:var(--bad)}
 .in{display:grid;gap:14px;padding:4px 0 22px 36px;justify-items:start}
 .in>*{max-width:100%}
@@ -144,7 +144,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .more>summary::-webkit-details-marker{display:none}
 .log li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:5px 0;font-size:15px}
 .log time{color:var(--sub)}
-@media(max-width:620px){#hand .wide{display:none}#hand{padding:3px 9px}nav a{margin-right:16px}.row>details>summary{grid-template-columns:24px minmax(0,1fr)}.in{padding-left:0}.row>details>summary small{grid-column:2;justify-content:flex-start;flex-direction:row-reverse;justify-content:flex-end}h1{font-size:18px;gap:8px}h1 b svg{height:26px}h1 small{margin-left:17px}h1 small::before{left:-13px}#name{font-size:16px}#headline{font-size:16px}main h2{font-size:20px}.chip:is(.open,.pick){min-width:0;padding-inline:0}.kv>div,.g{grid-template-columns:minmax(0,1fr)}.g .t{height:26px}.g p{padding-bottom:0}}
+@media(max-width:620px){#hand .wide{display:none}#hand{padding:3px 9px}nav a{margin-right:16px}.row>details>summary{grid-template-columns:24px minmax(0,1fr)}.in{padding-left:0}.row>details>summary small{grid-column:2;justify-content:flex-start;flex-direction:row-reverse;justify-content:flex-end}h1{font-size:18px;gap:8px}h1 b svg{height:26px}h1 small{margin-left:17px}h1 small::before{left:-13px}#name{font-size:16px}#headline{font-size:16px}main h2{font-size:20px}.chip:is(.open,.pick,.unsure,.guess){min-width:0;padding-inline:0}.kv>div,.g{grid-template-columns:minmax(0,1fr)}.g .t{height:26px}.g p{padding-bottom:0}}
 #guide .dots{list-style:disc;padding-left:1.3em}
 #guide .dots li{display:list-item;padding:3px 0}
 #guide .dots b{display:inline}
@@ -172,6 +172,9 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .due{display:inline-flex;align-items:baseline;gap:3px;color:var(--ink);font-size:13px}
 .due span{min-width:52px}
 .due b{font-size:17px;font-variant-numeric:tabular-nums}
+/* 不明の行。題の下に、次にすることを閉じたままでも出す */
+.nxt{display:block;font-size:14px;font-weight:400;color:var(--acc)}
+.way{display:grid;gap:8px;justify-items:start;width:100%}.way>*{max-width:100%}.way>b{font-size:14px}
 /* やることの中の見出しは全部同じ形。札の色と記号で分ける */
 .pw{--p:#6b7075;--on-p:#fff}.pw .kv>div:first-child{border-top:0}
 .past{margin-top:12px}
@@ -242,6 +245,7 @@ main section *{scroll-margin-top:var(--hd)}
   <h3>知っておくこと</h3>
   <ul class="dots">
     <li><b>ブラウザで開いて使います</b>：ブックマークしておくと、すぐ戻れます。Claudeのアプリは開いたままにしてください。押した内容は、アプリの会話に届きます。</li>
+    <li><b>「不明」にも、できることがあります</b>：行を開くと、確認先に聞く文面、分かったことを書く欄、仮の答えで先に進めるボタンがあります。</li>
     <li><b>自動で保存されます</b>：書きかけの文字も残るので、いつ閉じてもかまいません。</li>
     <li><b>送信や公開は、あなたが行います</b>：Claudeは、メールやSlackの下書き、シートへの入力までを手伝います。使うサービスは、先にClaudeにつないでおきます。</li>
     <li><b>最初に許可を求められることがあります</b>：ボタンの内容をClaudeに届けるためのものです。許可すると送れます。</li>
@@ -253,7 +257,7 @@ main section *{scroll-margin-top:var(--hd)}
 <script>
 {
 /* 文言。別の言語で使うときはここを書き換える */
-const T={p:['今日','数日以内','数週間以内'],st:{open:'未完了',pick:'未決定',late:'期限切れ',saved:'未送信',sent:'依頼中',working:'作業中',waiting:'返答あり',done:'できた',fixed:'決定'},
+const T={p:['今日','数日以内','数週間以内'],st:{open:'未完了',pick:'未決定',unsure:'未確認',guess:'仮で進行中',known:'分かった',late:'期限切れ',saved:'未送信',sent:'依頼中',working:'作業中',waiting:'返答あり',done:'できた',fixed:'決定'},
   did:'決めた',
   /* 進み具合。idle＝押す前、sending＝送っている途中、saved＝届かなかった、sent＝届いた、working＝作業中、done＝反映済み */
   step:{idle:['○ 保存','○ Claudeに届く','○ 反映'],sending:['✓ 保存','… Claudeに送信中','○ 反映'],saved:['✓ 保存','! まだ届いていません','○ 反映'],sent:['✓ 保存','✓ Claudeに届いた','… 反映待ち'],working:['✓ 保存','✓ Claudeに届いた','… 作業中'],done:['✓ 保存','✓ Claudeに届いた','✓ 反映した']}};
@@ -313,7 +317,7 @@ function phase(path,d){
   return x.state==='saved'?sending.has(path)?'sending':'saved':x.state==='sent'&&d.status==='working'?'working':x.state;
 }
 /* 右端の札。色だけに頼らず、印と文字でも分かるようにする */
-const MARK={late:'!',saved:'!',sent:'…',working:'…',waiting:'●',done:'✓',fixed:'✓'};
+const MARK={late:'!',saved:'!',sent:'…',working:'…',waiting:'●',done:'✓',fixed:'✓',known:'✓'};
 const chip=k=>{const m=MARK[k]?el('span','',MARK[k]):'';if(m)m.setAttribute('aria-hidden','true');return el('span','chip '+k,m,T.st[k])};
 const claude=(path,d)=>{const s=stateOf(path,d);return ['saved','sent','working','waiting'].includes(s)?s:''};
 /* 終わった行に添える札は、本人の操作が要るものだけにする */
@@ -321,7 +325,7 @@ const side=(path,d,end,none,extra,gone)=>{const s=claude(path,d),c=end&&s!=='sav
   return el('small','',extra||'',gone||!d.due?'':el('span','due'+(!end&&left<=0?' late':''),el('b','',n==null?d.due:mdw(n)),el('span','',late||n==null?'':left||end?'まで':'今日まで')),end?chip(end):'',c?chip(c):end?'':chip(late?'late':none))};
 
 const busy=new Set();
-const docOf=path=>{const [c,i]=path.split('/');return ({todos,decisions})[c].find(x=>x[0]===i)?.[1]||{}};
+const docOf=path=>{const [c,i]=path.split('/');return ({todos,decisions,unknowns})[c].find(x=>x[0]===i)?.[1]||{}};
 /* 未送信のものをまとめて届ける。届いてから sent にする */
 async function deliver(path,node,msg,extra=[]){
   const l=[...unsent(path).filter(x=>!extra.some(e=>e[0]===x[0])),...extra];if(!l.length)return;
@@ -590,7 +594,7 @@ const edge=()=>{const h=document.querySelector('.hd'),s=getComputedStyle(h).posi
 /* 一斉に閉じる。見ていた行は、閉じたあとも見えるところに残す */
 const shutState=()=>{$('shut').disabled=![...$('s-todo').querySelectorAll('details[open]')].some(d=>doneBox.open||!doneBox.contains(d))};
 $('shut').addEventListener('click',()=>{
-  const y=edge(),n=[...$('s-todo').querySelectorAll('#todos .row,.past')].find(x=>x.getBoundingClientRect().bottom>y),at=n&&Math.max(y,n.getBoundingClientRect().top);
+  const y=edge(),n=[...$('s-todo').querySelectorAll('#todos .row,#unknowns .row,.past')].find(x=>x.getBoundingClientRect().bottom>y),at=n&&Math.max(y,n.getBoundingClientRect().top);
   $('s-todo').querySelectorAll('details[open]').forEach(d=>{d.open=false});shutState();
   if(n&&scrollY>0)scrollBy({top:n.getBoundingClientRect().top-at,behavior:'instant'});
 });
@@ -608,7 +612,7 @@ function paintTodos(){
     place(doneBox.lastChild,fin.map(paint));doneBox.hidden=!fin.length;doneTitle.textContent=`終わったこと（${fin.length}）`;
     place($('todos'),groups);place($('past'),[doneBox]);
   });
-  shutState();
+  paintUnknowns();shutState();
   const c=open[0];$('none').hidden=!!c;$('none').textContent=all.length?'いまやることはありません。返事や次の動きを待っています。':'まだ登録がありません。';
   /* やることと判断の両方がそろったら、先頭を1度だけ開く。あとで勝手に開け閉めしない */
   if(loaded.size===2&&c&&!opened){rows[c[3]].det.open=true;opened=c[3]}
@@ -639,9 +643,36 @@ function decisionRow([id,d]){
       return [send2,answer(d),judge,box,d.why?el('p','sub','おすすめの理由：'+d.why):'',PREVIEW?note:talk(path,note),box2,r.msg];
     });
 }
+/* 不明の行。聞く、分かったことを書く、仮の答えで進める、のどれかで必ず先へ進めるようにする */
+const UN=title3('不明','まだ分からないこと'),unList=el('ul');
+const self=w=>!w||/^(本人|自分|あなた)$/.test(w);
+const nextOf=d=>d.assumed?'分かったら、書いて送る':d.next||(self(d.who)?'分かったことを書いて送る':d.who+'に聞く');
+function unknownRow([id,d]){
+  const path='unknowns/'+id,asked=stateOf(path,d)==='working'||mine(path).some(x=>x[1].kind==='request'),guess=!!(d.assumed&&d.assume);
+  return row(path,JSON.stringify([d.title,d.text,d.who,d.next,d.copies,d.link,d.linkLabel,d.assume,guess,d.resolved,d.reply,d.replyLink,d.status==='waiting',asked,stuck(path).map(x=>x[0])]),
+    [el('span','',d.title,d.resolved?'':el('span','nxt','次にすること：'+nextOf(d))),side(path,d,d.resolved?'known':'',guess?'guess':'unsure',self(d.who)?'':d.who)],
+    r=>{
+      const ok=d.status==='waiting'?btn('確認しました',()=>db.doc(path).update({status:d.resolved?'done':'open'}).catch(()=>{r.msg.textContent='保存できませんでした。もう一度押してください。'}),'main'):'';
+      const top=[d.text?el('p','',d.text):'',resend(path,r),answer(d),ok];
+      if(d.resolved)return [...top,r.msg];
+      const job=(t,s)=>{if(PREVIEW)return '';const b=btn(t,()=>{b.disabled=true;send(path,'request',`【依頼】「${d.title}」\n${s}`,null,r.li,r.msg)});b.disabled=asked;return b};
+      const way=(t,...k)=>{const l=k.filter(x=>x!=='');return l.length?el('div','way',t?el('b','',t):'',...l):''};
+      const q=field('x-'+id,'分かったこと、聞きたいことを書く'),ask=btn('送る',()=>{const v=q.value.trim();if(!v&&!held(path).length){q.focus();return}
+        send(path,'answer',`【不明への返事】「${d.title}」${v?'\n'+v:''}`,null,r.li,r.msg,()=>clear(q,v))});
+      const show=()=>{ask.disabled=!q.value.trim()&&!held(path).length};q.addEventListener('input',show);q.addEventListener('sync',show);show();
+      const flip=btn(guess?'仮で進めるのをやめる':'仮で進める',()=>send(path,'assume',guess?`【仮で進めるのをやめた】「${d.title}」`:`【仮で進める】「${d.title}」\n仮の答え：${d.assume}`,{assumed:!guess},r.li,r.msg),guess?'txt':'');flip.id='y-'+id;
+      return [...top,
+        self(d.who)&&!d.link&&!arr(d.copies).length?'':way(arr(d.copies).length?'':self(d.who)?'確かめる':d.who+'に聞く',d.link?link(d.link,d.linkLabel):'',...arr(d.copies).map(copy),
+          d.link||arr(d.copies).length?'':job('聞く文面を頼む','確認先に聞く文面を作ってください。')),
+        PREVIEW?'':way('分かったら、書いて送る',talk(path,q,ask,show)),
+        d.assume?way(guess?'いまの仮の答え':'待てないときは、仮の答えで進める',el('p','',d.assume),flip):way('待てないとき',job('仮の答えを考えてもらう','分からないままでも進められるように、仮の答えを考えてください。')),
+        r.msg];
+    });
+}
 function paintUnknowns(){
-  const u=unknowns.filter(x=>!x[1].resolved);
-  $('unknowns').replaceChildren(...(u.length?[title3('不明','まだ分からないこと'),el('dl','kv',...u.map(([,x])=>el('div','',el('dt','',x.title),el('dd','',x.text||'',x.who||x.due?el('br'):'',el('small','',x.who?'確認先：'+x.who+'　':'',dueEl(x.due))))))]:[]));
+  if(composing)return;
+  const u=unknowns.filter(([,d])=>!d.resolved||d.status==='waiting');
+  steady(()=>{place(unList,u.map(x=>unknownRow(x).li));place($('unknowns'),u.length?[UN,unList]:[])});
 }
 
 /* いまの状況・待っている返事・概要・追加の節 */
@@ -710,7 +741,7 @@ function handoff(){
   w(`# 引き継ぎ資料：${b.name||''}`,'',`作成日：${now.getFullYear()}/${mdw(today())} ${z(now.getHours())}:${z(now.getMinutes())}`,'','## このファイルを読むAIへ','',
     '- 1つの案件を途中から引き継ぐための資料です。「いまの状況」と「これからやること」を読み、期限の近いものから続けてください。',
     '- 「決まったこと」は決定済みです。変えたほうがよいときは、先に本人に確かめてください。',
-    '- 「まだ分からないこと」は推測で埋めず、確認先に聞く手順にしてください。',
+    '- 「まだ分からないこと」は推測で埋めず、確認先に聞く手順にしてください。仮の答えで進めているものは、分かったときに直す所を残してください。',
     '- メールやメッセージの送信、公開、人を招く予定の作成は、本人が行います。下書きまでを手伝ってください。');
   sec('いまの状況',[b.headline||'',b.updated?`（${day(b.updated)}時点）`:''].filter(Boolean));
   sec('概要',[...(b.summary?[b.summary,'']:[]),...arr(b.about).map(item)]);
@@ -734,7 +765,7 @@ function handoff(){
   });
   sec('これからやること',next.length?next:['いまやることはありません。']);
   sec('待っている返事',arr(b.waits).map(x=>`- ${x.who}：${in1(x.what)}${x.due?`（${day(x.due)}まで）`:''}`));
-  sec('まだ分からないこと',unknowns.filter(x=>!x[1].resolved).map(([,x])=>`- **${x.title}**：${in1(x.text)}${x.who?`（確認先：${x.who}${x.due?'、'+day(x.due)+'まで':''}）`:x.due?`（${day(x.due)}まで）`:''}`));
+  sec('まだ分からないこと',unknowns.filter(x=>!x[1].resolved).map(([,x])=>`- **${x.title}**：${in1(x.text)}${x.who?`（確認先：${x.who}${x.due?'、'+day(x.due)+'まで':''}）`:x.due?`（${day(x.due)}まで）`:''}${x.assumed&&x.assume?`。仮の答え「${in1(x.assume)}」で進めている`:`。次にすること：${in1(nextOf(x))}${x.assume?`。待てなければ、仮の答え「${in1(x.assume)}」で進められる`:''}`}`));
   sec('段取り',[
     ...plan.map(([,x])=>`- ${x.done?'[x]':'[ ]'} ${x.milestone?'◆節目 ':''}${x.name}：${x.milestone||x.start===x.end?day(x.start):day(x.start)+'〜'+day(x.end)}${[x.who,x.note,x.maybe?'見込み':''].filter(Boolean).map(s=>'、'+s).join('')}`)]);
   sec('決まったこと',fin.filter(t=>t[3][0]==='d').map(([,d])=>`- ${d.title} → **${arr(d.options).find(x=>x.id===d.choice)?.label||''}**${d.note?`（補足：${in1(d.note)}）`:''}`));
@@ -839,7 +870,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){Object.key
   db.doc('board/main').onSnapshot(s=>{clearTimeout(slow);if(s.exists){board=s.data();paintBoard()}else $('headline').textContent=''},bad);
   db.collection('todos').onSnapshot(s=>{todos=list(s);loaded.add('t');paintTodos()},bad);
   db.collection('decisions').onSnapshot(s=>{decisions=list(s);loaded.add('d');paintTodos()},bad);
-  db.collection('unknowns').onSnapshot(s=>{unknowns=list(s);paintUnknowns()},bad);
+  db.collection('unknowns').onSnapshot(s=>{unknowns=list(s);paintUnknowns();shutState()},bad);
   db.collection('plan').onSnapshot(s=>{plan=list(s);paintPlan()},bad);
   db.doc('log/main').onSnapshot(s=>{logs=s.exists?s.data().items||[]:[];const l=logs.slice().reverse().map(x=>el('li','',el('time','',x.at),el('span','',x.text)));$('log').replaceChildren(...l.slice(0,5));$('logOld').replaceChildren(...l.slice(5));$('logMore').hidden=l.length<=5},bad);
 })();

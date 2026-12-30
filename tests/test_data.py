@@ -187,6 +187,7 @@ class RoundTrip(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("書いたとおり", out)
         self.assertEqual(self.c["unknowns/ask-role"]["title"], "役割と決める人")
+        self.assertTrue(self.c["unknowns/ask-role"]["next"])
         self.assertIn("<title>公開講座の開催準備｜すぐやる</title>", (self.dir / "out" / "index.html").read_text(encoding="utf-8"))
 
     def test_質問が残っていたら作らない(self):
@@ -223,6 +224,35 @@ class RoundTrip(unittest.TestCase):
         code, out = self.c.patch(set={"todos/t01": {"reply": "窓口は15時までです。"}})
         self.c.write(out)
         self.assertEqual(self.c["todos/t01"]["status"], "waiting")
+
+    def test_不明への返事と仮の答えを反映する(self):
+        c = self.c
+        c.press("1", "unknowns/u01", "assume", "【仮で進める】", assumed=True)
+        c.press("2", "unknowns/ask-role", "answer", "【不明への返事】課長の承認が要る")
+        code, out = c.pull()
+        self.assertIn("仮で進行中：録画はしない", out)
+        self.assertIn("見直す所（不明への返事）", out)
+        self.assertIn("resolved、まだなら next か reply", c.patch()[1])
+        code, out = c.patch(set={"unknowns/ask-role": {"resolved": True}, "unknowns/u01": {"reply": "案内を録画なしで直しました。"}}, log=["録画なしで進める"])
+        self.assertEqual(code, 0, out)
+        c.write(out)
+        self.assertEqual((c["unknowns/ask-role"]["resolved"], c["unknowns/ask-role"]["status"]), (True, "done"))
+        self.assertEqual((c["unknowns/u01"]["resolved"], c["unknowns/u01"]["assumed"], c["unknowns/u01"]["status"]), (False, True, "waiting"))
+        self.assertIn("まだ反映していない0件", c.pull()[1])
+
+    def test_聞く文面を頼まれたら_不明の行で返す(self):
+        self.c.press("1", "unknowns/ask-role", "request", "【依頼】聞く文面")
+        self.c.pull()
+        code, out = self.c.patch(set={"unknowns/ask-role": {"copies": [{"k": "聞く文面", "v": "承認は要りますか。"}], "reply": "文面を作りました。"}})
+        self.assertEqual(code, 0, out)
+
+    def test_見立てのまま作ったら_仮の答えになる(self):
+        (self.dir / "intake.json").write_text(json.dumps({"goal": {"guess": "講座を開く"}, "go": True}), encoding="utf-8")
+        code, out = quiet(sync.start, self.dir / "in.json", self.dir / "intake.json", self.dir / "out", TODAY, False)
+        self.assertEqual(code, 0, out)
+        made = json.loads((self.dir / "out" / "board.json").read_text(encoding="utf-8"))
+        self.assertEqual((made["unknowns/ask-goal"]["assume"], made["unknowns/ask-goal"]["assumed"]), ("講座を開く", True))
+        self.assertNotIn("assume", made["unknowns/ask-now"])
 
     def test_添付の番号と渡せなかったものを並べる(self):
         self.c.press("1", "todos/t01", "ask", "【質問・報告】\n添付：資料.zip", files=[{"name": "資料.zip", "items": [{"id": "abc123", "name": "資料.zip の中身.txt", "type": "text/plain"}], "skip": ["表.xlsx（渡せない形式）"]}])

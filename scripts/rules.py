@@ -12,7 +12,7 @@ KEYS = {
     "log/main": "items",
     "todos": BOTH + " kind who warn how copies checks link linkLabel asks verify doneAt",
     "decisions": BOTH + " body axis options why choice note decidedAt",
-    "unknowns": "order title text who due resolved",
+    "unknowns": "order title text who due resolved next copies link linkLabel assume assumed status reply replyLink replyLinkLabel threadId",
     "plan": "order name start end who mine maybe done note milestone",
 }
 # 並びの項目。str は文字だけの並び、組は（要る項目, なくてもよい項目）
@@ -20,6 +20,7 @@ LIST = {
     "board/main": {"waits": ("who what", "due"), "about": ("k", "v links"), "extras": ("t rows", "lead")},
     "todos": {"how": str, "checks": str, "copies": ("k v", ""), "asks": ("label text", "")},
     "decisions": {"options": ("id label", "text rec"), "axis": str},
+    "unknowns": {"copies": ("k v", "")},
     "log/main": {"items": ("at text", "")},
 }
 SUB = {"links": ("label link", ""), "rows": ("k", "v links")}
@@ -105,7 +106,7 @@ def check(data, today=None):
             for k, v in d.items():
                 if k in ("due", "start", "end", "updated") and v and not days.parse(v):
                     err.append(f"{path}: {k} は実在する日付を YYYY-MM-DD で書く")
-                if k in ("done", "verify", "resolved", "mine", "maybe", "milestone") and not isinstance(v, bool):
+                if k in ("done", "verify", "resolved", "assumed", "mine", "maybe", "milestone") and not isinstance(v, bool):
                     err.append(f"{path}: {k} は true か false")
                 if k not in LIST.get(key, {}) and k not in ("order", "p") and isinstance(v, (int, float, list, dict)) and not isinstance(v, bool):
                     err.append(f"{path}: {k} は文字で書く")
@@ -159,6 +160,21 @@ def check(data, today=None):
                 live.append((path, d))
                 if not d.get("due") and d.get("p") is None:
                     warn.append(f"{path}: due も p もないので「数週間以内」に入る")
+        if c == "unknowns":
+            if d.get("status", "open") not in STATUS:
+                err.append(f"{path}: status は {' / '.join(STATUS)} のどれか")
+            if d.get("status") == "waiting" and not d.get("reply"):
+                err.append(f"{path}: 「返答あり」（waiting）なのに reply が空")
+            if d.get("assumed") and not d.get("assume"):
+                err.append(f"{path}: 仮で進めている（assumed）のに、仮の答え（assume）が空")
+            if not d.get("resolved"):
+                due = days.parse(d.get("due"))
+                if not d.get("next"):
+                    warn.append(f"{path}: 分からないままで終わっている。次にすること（next）を書く")
+                elif not re.search(r"[うくぐすつぬぶむる]$", d["next"]):
+                    warn.append(f"{path}: 次にすること「{d['next']}」が動詞で終わっていない")
+                if due and due < today and not d.get("assumed"):
+                    warn.append(f"まだ分からないこと「{d.get('title')}」の期限が過ぎた。催促をやることに足すか、仮の答え（assume）で進めるかを本人に聞く")
         if c == "todos":
             if d.get("kind") not in (None, *KINDS):
                 err.append(f"{path}: kind は {' / '.join(KINDS)} のどれか")
