@@ -147,7 +147,7 @@ tests/        データと画面の試験
 evals/        Claudeに解かせて出来を見る課題
 VERSION       いまの版の番号
 CHANGELOG.md  版ごとの変更
-docs/         このREADMEの画像
+docs/         紹介ページ（index.html）と、このREADMEの画像
 ```
 
 直したときは、次の2つを通してください。画面の試験にはChromeかEdgeが要り、1分ほどかかります。

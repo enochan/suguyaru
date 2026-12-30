@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>すぐやる</title>
+<meta name="claude:search" content="Claudeのスキル「すぐやる」（/suguyaru）の紹介ページ。赤い札と斜めの線のロゴを画面いっぱいに使い、押して試せるボードの見本、逆算の段取り、Claudeと本人の分担、入れ方と始め方を載せたランディングページ。Landing page for the Suguyaru Claude skill.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="催促や依頼のメールを渡すと、Claudeがやることを洗い出し、1枚のボードにして、終わるまで一緒に進めるスキルです。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 -28 256 256'%3E%3Cg transform='matrix(1 0 -.3443 1 68.87 0)'%3E%3Crect width='200' height='200' rx='24' fill='%23c9302c'/%3E%3C/g%3E%3Cpath d='M93.6 178 147.3 22h28L121.6 178Z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;700;900&display=swap">
+<style>
+/* 角度はロゴA3と同じ19度。斜めの線はすべてこの角度だけを使う */
+:root{color-scheme:light dark;--red:#c9302c;--teal:#175e7a;--bg:light-dark(#fff,#12242d);--ink:light-dark(#15262e,#f3f7f8);--sub:light-dark(#50626b,#afc0c7);--line:light-dark(#ccd7db,#35505c);--name:light-dark(#175e7a,#fff);--panel:light-dark(#fff,#1a323d);--soft:light-dark(#e6f0f4,#21404d);--link:light-dark(#175e7a,#8fd0e8);--warn:light-dark(#b3311e,#ff9d8d);--s:skewX(-19deg)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "M PLUS 1p","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip;word-break:auto-phrase;overflow-wrap:anywhere}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}ol,ul{list-style:none}
+h2{font-size:clamp(30px,4.6vw,50px);font-weight:900;line-height:1.2;text-wrap:balance}h2 span{display:inline-block}
+h3{font-size:20px;font-weight:900;line-height:1.4}
+a{color:var(--link)}
+:focus-visible{outline:3px solid #f0a818;outline-offset:3px}
+.in{width:min(1180px,100% - max(10vw,32px));margin-inline:auto}
+.band{padding-block:clamp(60px,8vw,112px)}
+.lead{max-width:38em;margin-top:16px;color:var(--sub);text-wrap:pretty}
+button{font:inherit;cursor:pointer}
+.btn{position:relative;z-index:0;display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:8px 32px;border:0;background:none;color:#fff;font-weight:700;text-decoration:none}
+.btn::before{content:"";position:absolute;inset:0 8px;z-index:-1;border-radius:6px;background:var(--teal);transform:var(--s);transition:inset .15s}
+.btn:hover::before{inset:0 3px}
+.btn.line{color:var(--link)}.btn.line::before{background:none;border:2px solid currentColor}
+
+/* はじめの画面：ロゴの赤い札を、そのまま画面の端まで広げる */
+.hero{position:relative;overflow:clip}
+nav{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;min-height:72px;font-weight:700}
+nav span{color:#fff}nav div{display:flex;gap:26px}nav a{color:var(--ink);text-decoration:none;padding-block:10px}nav a:hover{text-decoration:underline}
+.logo{display:block;width:100%;overflow:visible;margin-top:clamp(4px,2vw,24px)}
+.logo .y{fill:var(--name)}
+.copy{position:relative;display:grid;grid-template-columns:35% 1fr;column-gap:12%;padding-block:34px 64px;align-items:start}
+h1{color:#fff;font-size:clamp(26px,2.75vw,36px);font-weight:900;line-height:1.4}
+.copy p{font-size:18px;max-width:31em}
+.acts{display:flex;flex-wrap:wrap;gap:12px 8px;margin:22px 0 0 -8px}
+@media(max-width:860px){
+ .copy{display:block;padding-block:30px 52px}.copy::before{content:"";position:absolute;inset:0 -50vw;background:var(--bg)}.copy>*{position:relative}
+ .logo{margin-block:12px 0;padding-bottom:30px;box-sizing:content-box}
+ h1{color:var(--ink);font-size:clamp(28px,6vw,40px);margin-bottom:14px}.copy p{font-size:16px}
+ nav a:not(:last-child){display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .slab{animation:slab .5s cubic-bezier(.2,.9,.25,1) both}
+ .g{animation:g .42s cubic-bezier(.2,1.1,.3,1) both}.g2{animation-delay:.07s}.g3{animation:y .5s .38s cubic-bezier(.2,1.1,.3,1) both}
+ @keyframes y{from{transform:translateX(-456px)}}
+ @keyframes slab{from{transform:translateX(-460px)}}
+ @keyframes g{from{transform:translate(-90px,0)}}
+}
+
+/* 押せる見本 */
+.demo{background:var(--soft)}
+.duo{display:grid;grid-template-columns:minmax(0,5fr) 58px minmax(0,8fr);margin-top:40px;align-items:stretch}
+.slash{width:10px;margin:0 auto;border-radius:3px;background:var(--red);transform:var(--s);height:130px;align-self:center}
+.mails{align-self:center;display:grid;gap:14px}
+.mails li{background:var(--panel);border-radius:8px;padding:16px 20px}
+.mails b{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--sub);font-weight:400}
+.cmd{color:var(--link);font-weight:900;font-size:22px}
+.board{background:var(--panel);border-radius:10px;overflow:hidden;box-shadow:0 14px 34px rgb(12 40 52/.16)}
+.now{background:var(--teal);color:#fff;padding:16px 24px}.now small{font-size:14px}.now strong{display:block;font-size:20px;line-height:1.5}
+.rows{padding:4px 24px 12px}
+.pri{display:flex;align-items:center;gap:12px;font-weight:700;border-bottom:3px solid var(--p);padding:18px 0 8px}
+.pri i{position:relative;z-index:0;font-style:normal;font-weight:900;font-size:14px;color:var(--on);padding:2px 13px}
+.pri i::before{content:"";position:absolute;inset:0 2px;z-index:-1;background:var(--p);border-radius:3px;transform:var(--s)}
+.t{border-bottom:1px solid var(--line);padding:12px 0}.t:last-child{border:0}
+.t header{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:baseline}
+.t header b{font-weight:700}.t time{font-size:14px;color:var(--sub);white-space:nowrap}
+.chip{font-size:13px;font-weight:700;border-radius:4px;padding:1px 8px;background:var(--soft)}.chip.j{background:#6a3fa5;color:#fff}
+.off b{color:var(--sub);font-weight:400;text-decoration:line-through}
+.t .bd{padding:10px 0 6px}.t .bd p{color:var(--warn);font-weight:700}.t .bd ol{list-style:decimal;padding-left:1.5em}
+.rep{display:block;margin:10px 0 12px;font-size:14px;color:var(--sub)}
+.rep q{display:block;quotes:none;font-size:16px;color:var(--ink);border:1px solid var(--sub);border-radius:8px;padding:9px 14px;margin-top:4px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+.opts button{text-align:left;background:none;color:inherit;border:2px solid #8f6cc4;border-radius:8px;padding:10px 14px;line-height:1.5}.opts button:hover{background:var(--soft)}
+.opts b{display:block}.opts span{font-size:14px;color:var(--sub)}
+.t button:disabled{opacity:.55;cursor:wait}
+.log{border-top:1px solid var(--line);padding:14px 24px;font-size:14px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;align-items:center}
+.log button{border:0;background:none;color:var(--link);text-decoration:underline;padding:10px 0;font-size:14px}
+.note{font-size:14px;color:var(--sub);margin-top:18px}
+@media(max-width:860px){.duo{display:block}.slash{height:56px;margin:18px auto}.rows,.log,.now{padding-inline:16px}.t header{grid-template-columns:auto 1fr}.t header b{grid-column:1/-1;grid-row:2}.t time{text-align:right}}
+
+/* 逆算 */
+.plan{margin-top:44px;position:relative}
+.ax,.pl{display:grid;grid-template-columns:210px 1fr;align-items:center}
+.ax{font-size:14px;color:var(--sub)}.ax div,.pl div{position:relative}.ax div{height:30px}.ax div span{position:absolute;transform:translateX(-50%);white-space:nowrap}.ax .td{color:var(--warn);font-weight:700}
+.pl{border-top:1px solid var(--line);min-height:66px}.pl>span{font-weight:700;line-height:1.4}.pl small{display:block;font-weight:400;font-size:14px;color:var(--sub)}
+.pl>div{height:66px;overflow:clip;overflow-clip-margin:20px}
+.pl i{position:absolute;top:19px;height:28px;border-radius:5px;transform:var(--s);background:var(--teal)}
+.pl i.ok{background:light-dark(#a9c4ce,#4b6a77)}.pl i.wait{background:light-dark(#5b6c74,#8ba0a9)}.pl i.may{background:none;border:2px dashed var(--link)}.pl i.day{width:11px;margin-left:-5px;top:11px;height:44px;background:var(--red)}
+.pl em{position:absolute;top:19px;font-style:normal;font-weight:700;line-height:28px;white-space:nowrap}
+.tdl{position:absolute;top:0;bottom:0;border-left:2px dotted var(--warn)}
+@media(max-width:700px){.ax,.pl{grid-template-columns:1fr}.pl{padding-top:12px}.pl>div{height:52px}.pl i{top:10px}.pl i.day{top:4px;height:38px}.pl em{top:10px}.pl small{display:inline;margin-left:10px}}
+
+/* 分担：赤と青緑を19度で分ける */
+.split{position:relative;overflow:clip;background:var(--teal);color:#fff}
+.split::before{content:"";position:absolute;inset:0 -60vw 0 50%;background:var(--red);transform:var(--s)}
+.split .in{position:relative;display:grid;grid-template-columns:1fr 1fr;column-gap:22%}
+.split li{padding:11px 0;border-top:1px solid rgb(255 255 255/.4)}.split ul{margin-top:26px}.split li:first-child{border:0}
+@media(max-width:700px){.split{padding:0}.split::before{display:none}.split .in{display:block;width:auto}.split .in>div{padding:48px max(5vw,16px)}.split .in>div+div{background:var(--red)}}
+
+/* 始め方 */
+.ways{margin-top:36px}
+.ways li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:10px 40px;padding:26px 0;border-top:1px solid var(--line)}
+.ways p{color:var(--sub)}
+.say{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:8px;padding:10px 8px 10px 20px;align-self:center}
+.say code{font:700 17px/1.6 "M PLUS 1p","Hiragino Sans",sans-serif;white-space:pre-wrap}.say code::first-letter{color:var(--warn)}
+.say button{flex:none;min-height:44px;min-width:104px;border:0;border-radius:6px;background:none;color:var(--link);font-weight:700}.say button:hover{background:var(--panel)}
+.setup{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px 80px;margin-top:64px;padding-top:48px;border-top:4px solid var(--teal)}
+.setup ol{counter-reset:n;margin-top:18px}.setup ol li{counter-increment:n;padding:10px 0 10px 48px;position:relative}
+.setup ol li::before{content:counter(n);position:absolute;left:4px;top:11px;width:26px;text-align:center;color:#fff;font-weight:900;z-index:1}.setup ol li::after{content:"";position:absolute;left:4px;top:11px;width:26px;height:28px;border-radius:4px;background:var(--red);transform:var(--s)}
+.setup dl{margin-top:14px;font-size:15px}.setup dt{font-weight:700;margin-top:12px}.setup dd{color:var(--sub)}.path{font-size:15px;background:var(--soft);padding:2px 8px;border-radius:4px}
+@media(max-width:700px){.ways li,.setup{grid-template-columns:minmax(0,1fr)}.say{align-items:flex-end;padding-left:16px}.say button{min-width:64px}}
+
+.care{background:var(--soft)}.care .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:36px 56px}.care p{margin-top:8px}
+footer{background:#12242d;color:#fff}footer .in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 40px;padding-block:44px}footer svg{height:64px;width:auto;margin-left:-6px}footer a{color:#fff}footer p{font-size:14px}
+</style></head><body>
+
+<header class="hero"><div class="in">
+<nav aria-label="ページ内"><span>Claudeのスキル</span><div><a href="#try">見本</a><a href="#plan">段取り</a><a href="#start">入れ方</a></div></nav>
+<svg class="logo" viewBox="70 -186 798 206" role="img" aria-label="すぐやる"><g class="y g3"><path d="M584.4 -33 598.9 -66.6Q608.5 -65.4 616.5 -65.4Q626.1 -65.4 634.1 -70.5Q642 -75.6 644.9 -84Q651.1 -102 633.1 -102H631.5Q631.1 -98 630.6 -90.9Q630.1 -83.8 629.9 -81L592.4 -71Q592.6 -74.8 592.9 -82.1Q593.2 -89.4 593.4 -92.4Q590.5 -91.4 584.3 -89.5Q578.2 -87.6 574.8 -86.6Q572.7 -42.2 568.2 8L528.1 17Q532.4 -27.4 534.7 -73Q531.1 -71.8 497.7 -60L495.7 -92Q504.1 -95 517.8 -99.8Q531.4 -104.6 536.2 -106.2Q537.1 -128 537.2 -143L577 -154Q576.8 -138.8 576.1 -119.4Q583.1 -121.6 594.6 -125Q594.7 -126.4 595 -136.7Q595.2 -147 595.3 -152L634.8 -162Q634.2 -148 633.5 -134.4Q642.6 -136 650.8 -136Q673 -136 682.2 -122.3Q691.4 -108.6 683.6 -86Q674.7 -60.2 654.5 -45.6Q634.3 -31 608.7 -31Q595.1 -31 584.4 -33Z"/><path d="M848.3 -120 785 -93 785 -92.8Q793.4 -94 799.4 -94Q824.8 -94 835.6 -80.9Q846.3 -67.8 839.2 -47Q829.3 -18.2 802.3 -2.1Q775.4 14 736.2 14Q674.2 14 687.3 -24Q692.2 -38.4 709.4 -48.2Q726.6 -58 749 -58Q771.8 -58 779.8 -50.6Q787.9 -43.2 782.6 -28Q781.5 -24.6 780.7 -22.8Q794.5 -30.6 799.5 -45Q802.9 -55 796 -61Q789.1 -67 772.1 -67Q750.5 -67 733.5 -63.5Q716.5 -60 690.2 -50L686.2 -76L780.6 -120.8L780.7 -121H714.7L725.3 -152H859.3ZM745.4 -15Q749.1 -20.6 750.3 -24Q751.8 -28.4 749.3 -30.2Q746.8 -32 738 -32Q724 -32 721.3 -24Q718.2 -15 745.4 -15Z"/></g><g class="slab"><g transform="matrix(1 0 -.3443 1 12.4 0)"><rect x="-3000" y="-1500" width="3416" height="3000" fill="#c9302c"/></g></g>
+<g fill="#fff"><path class="g" d="M144.6 -34.2Q132.5 -30 122.3 -30Q102.7 -30 94.3 -41Q85.9 -52 92.1 -70Q98.4 -88.2 114.5 -99.1Q130.7 -110 151.9 -110Q157.5 -110 164.7 -107.8L165.2 -108L167.9 -116H79.9L90.3 -146H178.3L184.5 -164H220.5L214.3 -146H266.3L255.9 -116H203.9L191.5 -80Q194.2 -67.4 188.9 -52Q178.2 -20.8 153.8 -5.3Q129.5 10.2 83.2 14L88.2 -18Q118.2 -20.4 128.5 -23.2Q138.8 -26 143.8 -32.4Q144 -32.6 144.4 -33.1Q144.8 -33.6 144.8 -33.8ZM134 -78.6Q128.9 -75.2 127.1 -70Q125.3 -64.8 128 -61.4Q130.8 -58 137 -58Q143.2 -58 148.2 -61.4Q153.3 -64.8 155.1 -70Q156.9 -75.2 154.2 -78.6Q151.4 -82 145.2 -82Q139 -82 134 -78.6Z"/><g class="g g2"><path d="M385.2 -166 396.6 -135.4Q359.2 -113.8 316.9 -92Q302.5 -84.6 297.8 -81.5Q293 -78.4 292.2 -76Q291.3 -73.6 293.5 -70.8Q295.6 -68 304.7 -60Q332.6 -34.8 358.3 -6.6L324.4 22Q299.4 -4.2 271.9 -30Q257.1 -43.8 251.9 -50.2Q246.7 -56.6 245.9 -61.8Q245.1 -67 248.2 -76Q252.8 -89.4 261.5 -96.5Q270.3 -103.6 302.8 -120.8Q354.8 -148.6 385.2 -166Z"/><path d="M385.7 -72.8 359.3 -62Q356.7 -77.4 352.7 -96.6L379.2 -108Q382.5 -91.6 385.7 -72.8ZM423.5 -80 396.8 -69Q394.1 -85.6 389.9 -104.4L416.9 -116Q421.6 -92.4 423.5 -80Z"/></g></g></svg>
+<div class="copy"><h1>止まっている案件を、終わるまで一緒に進める。</h1>
+<div><p>催促や依頼のメールを渡すと、Claudeがやることを洗い出し、1枚のボードにします。ボードのボタンを押すとClaudeに届き、作業の結果がボードに戻ります。</p>
+<div class="acts"><a class="btn" href="#start">使ってみる</a><a class="btn line" href="#try">見本を押してみる</a></div></div></div>
+</div></header>
+<main>
+<section class="band demo" id="try"><div class="in">
+<h2><span>メールの山が、</span><span>今日やる1つになる</span></h2>
+<p class="lead">いちばん急ぐことが上に来ます。ボタンを押すと、状況の1文と次の作業が変わります。</p>
+<div class="duo"><ul class="mails">
+<li><b><span>講師から</span><span>1/5</span></b>2月20日で予定を確保しました。会場が決まったら教えてください。</li>
+<li><b><span>会場から</span><span>1/6</span></b>仮予約の可否は、確認して折り返します。</li>
+<li><b><span>一緒に準備する人から</span><span>1/12</span></b>案内は20日に出せそうですか？申込フォームもまだですよね。</li>
+<li><span class="cmd">/suguyaru</span><br>この件を、終わるまで一緒に進めて。</li></ul>
+<div class="slash" aria-hidden="true"></div>
+<div class="board"><div class="now" aria-live="polite"><small>いまの状況　1/12（火）</small><strong id="now"></strong></div><div class="rows" id="rows"></div><div class="log"><span id="log"></span><button id="reset" type="button">最初に戻す</button></div></div></div>
+<p class="note">案件は架空です。この見本は画面の中だけで動き、Claudeにはつながっていません。</p>
+</div></section>
+
+<section class="band" id="plan"><div class="in">
+<h2><span>動かせない日から、</span><span>逆算する</span></h2>
+<p class="lead">締切や開催日を先に置き、間に合うように並べます。営業日は祝日も入れて数え、日が進むと優先度が自動で上がります。</p>
+<div class="plan" id="gantt"></div>
+</div></section>
+
+<section class="band split"><div class="in">
+<div><h2>Claudeがやる</h2><ul><li>メールや資料を読み、やることに分ける</li><li>分からないことを、まとめて1回だけ聞く</li><li>返信や案内の下書きを作る</li><li>選ぶときの軸と、おすすめを出す</li><li>経緯を記録し、引き継ぎ用のファイルにする</li></ul></div>
+<div><h2>あなたがやる</h2><ul><li>決める</li><li>メールやメッセージを送る</li><li>公開する、人を招く</li><li>共有の文書に入力してよいか、ボタンで伝える</li></ul></div>
+</div></section>
+
+<section class="band" id="start"><div class="in">
+<h2><span>最初の一言は、</span><span>これだけ</span></h2>
+<p class="lead">最初の1件には、返事が止まっているものや、期限が近いものが向いています。</p>
+<ol class="ways">
+<li><div><h3>メールや資料がある</h3><p>続けて、文章やURLを貼ります。</p></div><div class="say"><code>/suguyaru この件を、終わるまで一緒に進めて。</code><button type="button">コピー</button></div></li>
+<li><div><h3>まだ頭の中にしかない</h3><p>質問に答えるだけで始められます。</p></div><div class="say"><code>/suguyaru</code><button type="button">コピー</button></div></li>
+<li><div><h3>先にどんなものか見たい</h3><p>架空の案件のボードが開きます。</p></div><div class="say"><code>/suguyaru 見本を見せて。</code><button type="button">コピー</button></div></li></ol>
+<div class="setup"><div><h3>入れ方</h3><ol>
+<li><a href="https://github.com/enochan/suguyaru/releases">GitHubのリリース</a>からzipを保存して開く</li>
+<li>中の<b>suguyaru</b>フォルダを、下の場所に置く</li>
+<li>Claudeで新しい会話を開く。<b>/suguyaru</b>が候補に出れば完了</li></ol>
+<dl><dt>Windows</dt><dd><span class="path">C:\Users\（ユーザー名）\.claude\skills\</span></dd><dt>Mac</dt><dd><span class="path">/Users/（ユーザー名）/.claude/skills/</span></dd></dl></div>
+<div><h3>必要なもの</h3><dl><dt>Claude</dt><dd>デスクトップアプリ、またはClaude Code</dd><dt>ブラウザ</dt><dd>claude.aiにログインした状態で、ボードを開きます</dd><dt>Python 3.9以上</dt><dd>追加のライブラリは要りません</dd><dt>GmailやSlackなどの接続</dt><dd>なくても使えます。つなぐと、下書きや入力もClaudeが行います</dd></dl></div></div>
+</div></section>
+
+<section class="band care"><div class="in">
+<div><h3>向いている案件</h3><p>相手と期限があり、数日から数か月かけて進めるもの。1つの案件に、ボードを1枚作ります。</p></div>
+<div><h3>向いていない使い方</h3><p>複数の案件をまとめた週の予定づくりと、1回で終わる作業。</p></div>
+<div><h3>情報の扱い</h3><p>ボードは、作った直後はあなただけが見られます。氏名は書かず役割で書く作りですが、共有する前に中身を確かめてください。</p></div>
+</div></section>
+</main>
+<footer><div class="in"><svg viewBox="-3 -220 871 264" role="img" aria-label="すぐやる" fill="#fff"><g transform="matrix(1 0 -.3443 1 12.4 0)"><rect y="-212" width="416" height="248" rx="20" fill="#c9302c"/></g><path d="M144.6 -34.2Q132.5 -30 122.3 -30Q102.7 -30 94.3 -41Q85.9 -52 92.1 -70Q98.4 -88.2 114.5 -99.1Q130.7 -110 151.9 -110Q157.5 -110 164.7 -107.8L165.2 -108L167.9 -116H79.9L90.3 -146H178.3L184.5 -164H220.5L214.3 -146H266.3L255.9 -116H203.9L191.5 -80Q194.2 -67.4 188.9 -52Q178.2 -20.8 153.8 -5.3Q129.5 10.2 83.2 14L88.2 -18Q118.2 -20.4 128.5 -23.2Q138.8 -26 143.8 -32.4Q144 -32.6 144.4 -33.1Q144.8 -33.6 144.8 -33.8ZM134 -78.6Q128.9 -75.2 127.1 -70Q125.3 -64.8 128 -61.4Q130.8 -58 137 -58Q143.2 -58 148.2 -61.4Q153.3 -64.8 155.1 -70Q156.9 -75.2 154.2 -78.6Q151.4 -82 145.2 -82Q139 -82 134 -78.6Z"/><path d="M385.2 -166 396.6 -135.4Q359.2 -113.8 316.9 -92Q302.5 -84.6 297.8 -81.5Q293 -78.4 292.2 -76Q291.3 -73.6 293.5 -70.8Q295.6 -68 304.7 -60Q332.6 -34.8 358.3 -6.6L324.4 22Q299.4 -4.2 271.9 -30Q257.1 -43.8 251.9 -50.2Q246.7 -56.6 245.9 -61.8Q245.1 -67 248.2 -76Q252.8 -89.4 261.5 -96.5Q270.3 -103.6 302.8 -120.8Q354.8 -148.6 385.2 -166Z"/><path d="M385.7 -72.8 359.3 -62Q356.7 -77.4 352.7 -96.6L379.2 -108Q382.5 -91.6 385.7 -72.8ZM423.5 -80 396.8 -69Q394.1 -85.6 389.9 -104.4L416.9 -116Q421.6 -92.4 423.5 -80Z"/><path d="M584.4 -33 598.9 -66.6Q608.5 -65.4 616.5 -65.4Q626.1 -65.4 634.1 -70.5Q642 -75.6 644.9 -84Q651.1 -102 633.1 -102H631.5Q631.1 -98 630.6 -90.9Q630.1 -83.8 629.9 -81L592.4 -71Q592.6 -74.8 592.9 -82.1Q593.2 -89.4 593.4 -92.4Q590.5 -91.4 584.3 -89.5Q578.2 -87.6 574.8 -86.6Q572.7 -42.2 568.2 8L528.1 17Q532.4 -27.4 534.7 -73Q531.1 -71.8 497.7 -60L495.7 -92Q504.1 -95 517.8 -99.8Q531.4 -104.6 536.2 -106.2Q537.1 -128 537.2 -143L577 -154Q576.8 -138.8 576.1 -119.4Q583.1 -121.6 594.6 -125Q594.7 -126.4 595 -136.7Q595.2 -147 595.3 -152L634.8 -162Q634.2 -148 633.5 -134.4Q642.6 -136 650.8 -136Q673 -136 682.2 -122.3Q691.4 -108.6 683.6 -86Q674.7 -60.2 654.5 -45.6Q634.3 -31 608.7 -31Q595.1 -31 584.4 -33Z"/><path d="M848.3 -120 785 -93 785 -92.8Q793.4 -94 799.4 -94Q824.8 -94 835.6 -80.9Q846.3 -67.8 839.2 -47Q829.3 -18.2 802.3 -2.1Q775.4 14 736.2 14Q674.2 14 687.3 -24Q692.2 -38.4 709.4 -48.2Q726.6 -58 749 -58Q771.8 -58 779.8 -50.6Q787.9 -43.2 782.6 -28Q781.5 -24.6 780.7 -22.8Q794.5 -30.6 799.5 -45Q802.9 -55 796 -61Q789.1 -67 772.1 -67Q750.5 -67 733.5 -63.5Q716.5 -60 690.2 -50L686.2 -76L780.6 -120.8L780.7 -121H714.7L725.3 -152H859.3ZM745.4 -15Q749.1 -20.6 750.3 -24Q751.8 -28.4 749.3 -30.2Q746.8 -32 738 -32Q724 -32 721.3 -24Q718.2 -15 745.4 -15Z"/></svg><p><a href="https://github.com/enochan/suguyaru">GitHub</a>　MIT License　© 2026 enochan</p></div></footer>
+
+<script>{
+const $=i=>document.getElementById(i);
+const P=[['P0','今日','#c9302c','#fff'],['P1','数日以内','#f0a818','#2b1d00'],['P2','数週間以内','#4f7186','#fff']];
+let st,busy=0,run=0;
+const first=()=>({now:'会場の返事が来ないと、案内を出せません',log:'1/12　会場の返事が来ていないことを確かめた',open:'call',off:{}});
+const T=[
+ {id:'call',p:0,k:'連絡',t:'会場に電話して、仮予約の返事を聞く',d:'1/12（火）今日まで',b:`<p>15時を過ぎると窓口が閉まります。</p><ol><li>会場の窓口に電話する</li><li>2/20の14時から16時で仮予約できるか聞く</li></ol><span class="rep">Claudeに伝える結果<q>2/20の14時から16時で、仮予約できました</q></span><button class="btn" type="button" data-a="call">できた</button>`},
+ {id:'judge',p:1,k:'判断',t:'会場が取れなかったら、どうするか',d:'1/14（木）まで',b:`<div class="opts"><button type="button" data-a="online"><b>オンラインに切り替える（おすすめ）</b><span>日程を変えずに済みます。</span></button><button type="button" data-a="delay"><b>開催を2週間延ばす</b><span>講師の予定を聞き直します。</span></button></div>`},
+ {id:'form',p:1,k:'作業',t:'申込フォームを作る',d:'1/15（金）まで',b:`<ol><li>フォームを新しく作る</li><li>用意された文面を説明欄に貼る</li><li>公開してURLを控える</li></ol><br><button class="btn" type="button" data-a="form">できた</button>`},
+ {id:'flow',p:2,k:'連絡',t:'講師に当日の流れを送る',d:'1/29（金）まで'}];
+const A={
+ call:{now:'会場が取れました。次は申込フォームです',log:'1/12　仮予約できたと聞き、判断を1つ閉じた',open:'form',off:{call:'完了',judge:'不要'}},
+ online:{now:'オンラインで開きます。次は申込フォームです',log:'1/12　オンラインに決まり、会場への電話を外した',open:'form',off:{call:'不要',judge:'決定'}},
+ delay:{now:'2週間延ばします。講師の予定を聞き直します',log:'1/12　延期に決まり、講師への連絡を先頭にした',open:'',off:{call:'不要',judge:'決定'},add:1},
+ form:{now:'フォームができました。1/20（水）に案内を出せます',log:'1/12　申込フォームの完成を記録した',open:'',off:{form:'完了'}}};
+const draw=()=>{
+ $('now').textContent=st.now;$('log').textContent=st.log;
+ const L=st.add?[{id:'ask',p:0,k:'連絡',t:'講師に、2週間後の予定を聞く',d:'1/12（火）今日まで'},...T]:T;
+ $('rows').innerHTML=P.map((p,i)=>`<div class="pri" style="--p:${p[2]};--on:${p[3]}"><i>${p[0]}</i>${p[1]}</div>`+L.filter(t=>t.p==i).map(t=>{const o=st.off[t.id];return `<div class="t${o?' off':''}"><header><span class="chip${t.k=='判断'?' j':''}">${t.k}</span><b>${t.t}</b><time>${o||t.d}</time></header>${!o&&t.b&&(st.open==t.id||t.id=='judge')?`<div class="bd">${t.b}</div>`:''}</div>`}).join('')).join('');
+};
+$('rows').addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b||busy)return;busy=1;const r=run,a=A[b.dataset.a];
+ $('rows').querySelectorAll('button').forEach(x=>x.disabled=true);$('now').textContent='Claudeに届きました。ボードを直しています';
+ setTimeout(()=>{if(r!=run)return;st={...st,...a,off:{...st.off,...a.off}};busy=0;draw()},900);
+});
+$('reset').onclick=()=>{run++;busy=0;st=first();draw()};
+st=first();draw();
+
+const day=s=>Date.UTC(...s.split('-').map((n,i)=>i==1?n-1:+n))/864e5,s0=day('2026-12-21'),W=66,x=s=>(day(s)-s0)/W*100;
+const G=[['開催','全員','2027-02-20','','day','2/20（土）'],['案内と申込の受付','自分','2027-01-20','2027-02-12','may','見込み'],['案内を出す','自分','2027-01-20','','day','1/20（水）'],['会場の返事待ち','会場','2027-01-06','2027-01-14','wait',''],['企画','自分','2026-12-21','2027-01-08','ok','済']];
+$('gantt').innerHTML=`<div class="ax"><span></span><div>${[['2027-01-12','今日 1/12','td'],['2027-02-01','2/1','']].map(a=>`<span class="${a[2]}" style="left:${x(a[0])}%">${a[1]}</span>`).join('')}</div></div>`+G.map(([n,w,a,b,c,l])=>{const X=x(a),w2=b?x(b)-X+100/W:0,late=X>80;return `<div class="pl"><span>${n}<small>${w}</small></span><div><span class="tdl" style="left:${x('2027-01-12')}%"></span><i class="${c}" style="left:${X}%${b?`;width:${w2}%`:''}"></i><em style="${late?`right:calc(${100-X}% + 18px)`:`left:calc(${X+(c=='day'?0:0)}% + 20px)`}">${l}</em></div></div>`}).join('');
+
+document.querySelectorAll('.say button').forEach(b=>b.onclick=async()=>{const c=b.previousElementSibling;try{await navigator.clipboard.writeText(c.textContent);b.textContent='コピーした'}catch{getSelection().selectAllChildren(c);b.textContent='選択した'}setTimeout(()=>b.textContent='コピー',1800)});
+}</script>
+</body></html>
