@@ -109,7 +109,14 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 :is(a,button,input,textarea,summary):focus-visible{outline:3px solid #e39b2d;outline-offset:2px}
 .talk{display:grid;gap:10px;width:100%;border-radius:8px}
 .talk.over{outline:3px dashed var(--acc);outline-offset:5px}
-.talk .btns{align-items:center}.kinds{flex:1 1 220px;color:var(--sub);font-size:12px;line-height:1.5;overflow-wrap:normal}
+/* 「？」と吹き出し。押せる広さは44pxのまま、見た目の丸だけ小さくする */
+.talk .btns{position:relative;gap:10px 4px}.talk .btns>button+button{margin-left:6px}
+.kinds{position:relative}
+.kinds button{display:grid;place-items:center;width:44px;padding:0;border:0}
+.kinds button span{width:24px;height:24px;border:1.5px solid var(--sub);border-radius:50%;color:var(--sub);font-size:14px;line-height:21px}
+.kinds button:is(:hover,[aria-expanded=true]) span{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.tip{position:absolute;z-index:4;top:100%;left:50%;width:max-content;max-width:calc(100vw - 40px);transform:translateX(-50%);padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);box-shadow:0 4px 16px rgb(0 0 0/.18);font-size:14px;line-height:1.7;white-space:pre-line}
+@media(max-width:620px){.kinds{position:static}.tip{left:0;max-width:100%;transform:none}}
 .atts{display:grid;gap:6px;font-size:14px}.atts:empty{display:none}
 .atts>div{display:flex;align-items:center;gap:4px 10px;padding:2px 4px 2px 12px;border-radius:8px;background:var(--soft)}
 .atts>div>span{flex:1;padding:6px 0}.atts small{display:block;color:var(--sub);font-size:13px}
@@ -317,8 +324,19 @@ async function deliver(path,node,msg,extra=[]){
    置けるのは文字・画像・PDF・動画だけなので、zipとWordは中の文字と画像を取り出して置く（元のファイルは渡らない） */
 const MB=2**20,LIM={file:32*MB,text:3*MB,open:100*MB,each:20};
 const TYPE={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',mp4:'video/mp4',webm:'video/webm',csv:'text/csv',md:'text/markdown',markdown:'text/markdown',json:'application/json',css:'text/css',js:'text/javascript'};
-/* ボタンの横に出す、付けられるファイルの種類 */
-const KIND='zip / docx / pdf / md / txt / csv / json / png / jpg / gif / webp / svg / mp4 / webm';
+/* 付けられるファイルの種類。「？」に乗せる、押す、Tabで移ると出る。Escか、ほかの所を押すと閉じる。
+   読み上げでは、出ていなくても「ファイルを付ける」と「？」の説明として読まれる */
+const KIND='文書：pdf、docx、md、txt、csv、json\n画像：png、jpg、gif、webp、svg\n動画：mp4、webm\nまとめて：zip';
+function hint(id,label,text){
+  const tip=el('span','tip',text),mark=el('span','','？'),set=on=>{tip.hidden=!on;b.setAttribute('aria-expanded',on)},b=btn('',()=>set(true)),box=el('span','kinds',b,tip);
+  tip.id=id;tip.setAttribute('role','tooltip');mark.setAttribute('aria-hidden','true');b.append(mark);b.setAttribute('aria-label',label);b.setAttribute('aria-describedby',id);set(false);
+  /* 指で触ったときは、直後に「離れた」も届いて閉じてしまうので、マウスのときだけ見る */
+  for(const [n,on] of [['pointerenter',true],['pointerleave',false]])box.addEventListener(n,e=>{if(e.pointerType==='mouse')set(on)});
+  b.addEventListener('focus',()=>set(true));b.addEventListener('blur',()=>set(false));box.addEventListener('shut',()=>set(false));
+  return box;
+}
+const shutTips=k=>document.querySelectorAll('.kinds').forEach(x=>{if(x!==k)x.dispatchEvent(new Event('shut'))});
+addEventListener('keydown',e=>{if(e.key==='Escape')shutTips()});addEventListener('pointerdown',e=>shutTips(e.target.closest?.('.kinds')));
 const ext=n=>/\.([^./\\]+)$/.exec(n)?.[1].toLowerCase()||'',tidy=n=>String(n).replace(/[\x00-\x1f\x7f]+/g,' ').slice(0,200);
 const no=t=>{throw{say:t}};
 /* 文字として読む。UTF-8でなければ、日本語のWindowsで作ったファイルとみなす。読めなければ null */
@@ -412,8 +430,8 @@ async function attach(path,files){
 }
 /* 入力欄に、貼り付け・ドロップ・選択の3つの付け方を足す。more は「ファイルを付ける」と並べるボタン */
 function talk(path,q,more,change){
-  const list=el('div','atts'),pick=el('input'),add=btn('ファイルを付ける',()=>pick.click()),kinds=el('small','kinds',KIND),box=el('div','talk',q,list,el('div','btns',more,add,kinds),pick);
-  list.id=clipId(path);list.setAttribute('role','status');pick.type='file';pick.multiple=true;pick.hidden=true;pick.setAttribute('aria-label','付けるファイル');
+  const list=el('div','atts'),pick=el('input'),add=btn('ファイルを付ける',()=>pick.click()),kinds=hint('k-'+clipId(path),'付けられるファイルの種類',KIND),box=el('div','talk',q,list,el('div','btns',more,add,kinds),pick);
+  list.id=clipId(path);add.setAttribute('aria-describedby','k-'+list.id);list.setAttribute('role','status');pick.type='file';pick.multiple=true;pick.hidden=true;pick.setAttribute('aria-label','付けるファイル');
   pick.addEventListener('change',()=>{attach(path,pick.files);pick.value=''});
   const show=()=>{
     add.hidden=kinds.hidden=!store;
