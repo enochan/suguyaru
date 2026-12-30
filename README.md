@@ -196,21 +196,46 @@ Claudeで新しい会話を開き、`/suguyaru`が候補に出れば使えます
 
 答えが1つに決まる仕事はコードが、読み取りと文章はClaudeが受け持ちます。
 
-| コード | Claude |
-|---|---|
-| 質問の抜け、営業日と祝日、点検、優先度、更新日や完了の印、書き込む一覧 | 材料の読み取り、質問の言い回し、やることの切り分け、文面、判断の軸とおすすめ、いまの状況の1文 |
+**コードがすること**
+
+- まだ聞いていない質問を挙げる
+- 営業日と祝日を数える
+- 優先度（P0、P1、P2）を日付から決める
+- 更新日や完了の印を付ける
+- ボードのデータを点検し、書き込む一覧を作る
+
+**Claudeがすること**
+
+- 渡された材料を読み取り、やることに切り分ける
+- 質問の言い回しと、メールなどの文面を考える
+- 判断の軸とおすすめを出す
+- いまの状況を1文でまとめる
+
+### フォルダの構造
 
 ```
-SKILL.md      Claudeが読む手順書
-assets/       ボードの画面（HTML1枚）
-scripts/      点検、日付の計算、作成、更新
-references/   データの形、Artifactの扱い方、架空の見本
-tests/        データと画面の試験
-evals/        Claudeに解かせて出来を見る課題
-VERSION       いまの版の番号
-CHANGELOG.md  版ごとの変更
-CONTRIBUTING.md  直すときと、版を出すときの手順
-docs/         紹介ページ（index.html）と、このREADMEの画像
+suguyaru/
+├── SKILL.md                Claudeが読む手順書
+├── assets/
+│   └── board.html          ボードの画面（HTML1枚）
+├── scripts/
+│   ├── board.py            コマンドの入口
+│   ├── days.py             曜日、祝日、営業日の計算
+│   ├── rules.py            ボードのデータの点検
+│   └── sync.py             質問の抜け、作成、読み取り、更新
+├── references/
+│   ├── data.md             データの形
+│   ├── publish.md          Artifactの扱い方
+│   └── sample-board.json   架空の見本
+├── docs/
+│   ├── index.html          紹介ページ
+│   └── *.png, *.svg        このREADMEの画像とロゴ
+├── tests/                  データと画面の試験
+├── evals/                  Claudeに解かせて出来を見る課題
+├── CHANGELOG.md            版ごとの変更
+├── CONTRIBUTING.md         直すときと、版を出すときの手順
+├── VERSION                 いまの版の番号
+└── LICENSE                 MIT License
 ```
 
 ## 不具合の報告と提案
