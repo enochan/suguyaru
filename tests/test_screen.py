@@ -151,7 +151,7 @@ CASES = {
                             {"日付": "1/6〜1/14", "担当": "会場", "備考": "電話でも聞く", "印": "備考", "祝日": "祝日：1/1 元日、1/11 成人の日、2/11 建国記念の日", "帯": 3}, edit("plan/p02", note="1/11（月）成人の日、電話でも聞く")),
     "初めて開いたときは、前回からの動きを出さない": ("return[$i('s-back').hidden,G('prefs/visit').n,$i('now').hidden]", OK, [True, 2, False], None),
     "あけて開くと、前に開いてからの動きと理由が出る": ("const m=$i('moves');return{隠れている:$i('s-back').hidden,前:$i('ago').textContent,動き:[...m.children].map(x=>x.querySelector('b').textContent),理由:m.querySelector('details').open&&m.querySelector('details p').textContent.startsWith('1/14（木）まで'),区切り:G('prefs/visit').from.n,見た:G('prefs/visit').n}",
-                            OK, {"隠れている": False, "前": "前に開いたのは1/8（金、4日前）", "動き": ["会場の返事が来ていないことを確かめた"], "理由": True, "区切り": 1, "見た": 2}, edit("prefs/visit", at=VISIT, n=1)),
+                            OK, {"隠れている": False, "前": "前に確認したのは 1/8（4日前）", "動き": ["会場の返事が来ていないことを確かめた"], "理由": True, "区切り": 1, "見た": 2}, edit("prefs/visit", at=VISIT, n=1)),
     "開き直しても動きは残り、見ている間に増えた分も足される": ("const a=$i('moves').children.length,db=await claude.use('db');await db.doc('log/main').update({items:[...G('log/main').items,...'あいうえお'].map(x=>x.text?x:{at:'1/12',text:x})});await W(100);return[a,$i('moves').children.length,$i('backMore').textContent,G('prefs/visit').from.n,G('prefs/visit').n]",
                             OK, [1, 5, "ほかに1件あります。「作業記録」で見られます。", 1, 7], edit("prefs/visit", at=NOW - 60000, n=2, **{"from": {"at": VISIT, "n": 1}})),
     "動きがなければ、前回からの動きを出さない": ("return[$i('s-back').hidden,[...$i('nav').children].map(x=>x.textContent)]", OK, [True, ["やること", "概要", "段取り", "作業記録"]], edit("prefs/visit", at=VISIT, n=2)),
