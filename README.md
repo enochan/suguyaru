@@ -7,6 +7,8 @@
 
 催促や依頼のメールを渡すと、Claudeがやることを洗い出し、1枚のボードにして、終わるまで一緒に進めるスキルです。ボードのボタンを押すとClaudeに届き、作業の結果がボードに戻ります。
 
+[紹介ページ](https://enochan.github.io/suguyaru/)で、ボードの見本を押して試せます。
+
 *A Claude skill that turns an email thread into a live, two-way task board for one case. [English summary](#in-english)*
 
 ![やることが、今日・数日以内・数週間以内に分かれて並ぶボード](docs/board.png)
