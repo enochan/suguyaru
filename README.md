@@ -1,19 +1,40 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-  <img src="docs/logo.svg" alt="すぐやる /suguyaru" width="320">
-</picture>
+<p align="center">
+  <a href="https://enochan.github.io/suguyaru/"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo.svg" alt="すぐやる /suguyaru" width="340">
+  </picture></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/enochan/suguyaru/releases"><img src="https://img.shields.io/github/v/release/enochan/suguyaru?color=c9302c" alt="最新の版"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/enochan/suguyaru?color=175e7a" alt="MIT License"></a>
+</p>
+
+<p align="center"><a href="https://enochan.github.io/suguyaru/">紹介ページ（見本を押して試せます）</a>　|　<a href="#in-english">English</a></p>
 
 # すぐやる（/suguyaru）
 
-催促や依頼のメールを渡すと、Claudeがやることを洗い出し、1枚のボードにして、終わるまで一緒に進めるスキルです。ボードのボタンを押すとClaudeに届き、作業の結果がボードに戻ります。
+**止まっている案件を、終わるまで一緒に進めるClaudeのスキルです。**
 
-[紹介ページ](https://enochan.github.io/suguyaru/)で、ボードの見本を押して試せます。
-
-*A Claude skill that turns an email thread into a live, two-way task board for one case. [English summary](#in-english)*
+催促や依頼のメールを渡すと、Claudeがやることを洗い出し、1枚のボードにします。ボードのボタンを押すとClaudeに届き、作業の結果がボードに戻ります。
 
 ![やることが、今日・数日以内・数週間以内に分かれて並ぶボード](docs/board.png)
 
-画面の案件は、すべて架空のものです。
+<sub>画面の案件は、すべて架空のものです。</sub>
+
+## まず試す
+
+[Node.js](https://nodejs.org/)が入っていれば、次の1行で入ります（ほかの方法は「[入れ方](#入れ方)」）。
+
+```
+npx skills add enochan/suguyaru -g -a claude-code
+```
+
+Claudeで新しい会話を開き、次のように送ると、架空の案件のボードができます。
+
+```
+/suguyaru 見本を見せて。
+```
 
 ## こんなときに
 
@@ -22,6 +43,13 @@
 - 決めることが残っていて、何を比べて決めればよいか整理したい
 
 1つの案件に、ボードを1枚作ります。複数案件をまとめた週の予定づくりや、1回で終わる作業には向きません。
+
+## 考え方
+
+- **開いて数秒で、次の1つが分かる。** 忙しい人は、案件の全体を頭に入れ直す時間がありません。いちばん急ぐことを上に出し、いまの状況を1文で添えます。
+- **ボードは報告書ではなく、作業台。** 状況が変わったら、その場で直します。古い見出しが1つ残るだけで、ボード全体が信用されなくなるためです。
+- **外に出る操作は、本人がする。** Claudeは調べる、下書きを作る、確かめるところまでです。メールやメッセージの送信、公開、人を招く予定の作成はしません。
+- **間違えやすいことは、コードがする。** 曜日や営業日、書き忘れの点検は、Claudeの暗算に任せずPythonで行います。
 
 ## できること
 
@@ -33,7 +61,7 @@
 - **自動で保存**：押したこと、決めたこと、書きかけの文字が残ります。
 - **引き継ぎ**：「他のAIに引き継ぐ」を押すと、経緯とこれからやることを、1つのmdファイルに保存できます。
 
-メールやメッセージの送信、公開、人を招く予定の作成は、必ず本人が行います。ほかの人も見るシートや文書には、あなたがボタンを押してから入力します。
+ほかの人も見るシートや文書には、あなたがボタンを押してから入力します。
 
 | 判断 | 概要と段取り |
 |---|---|
@@ -49,20 +77,45 @@
 
 ## 入れ方
 
-入れる前に、[SKILL.md](SKILL.md)と[scripts](scripts/)の中身を見て、問題がないか確かめてください。
+スキルは、あなたのパソコンでClaudeが読んで動かすものです。入れる前に、[SKILL.md](SKILL.md)と[scripts](scripts/)の中身を見て、問題がないか確かめてください。
 
-1. このページの「Code」から「Download ZIP」を選び、zipを開きます。
-2. フォルダの名前を`suguyaru`に変えます。
-3. 次の場所に置きます。`SKILL.md`が`suguyaru`のすぐ下にあれば完了です。
+### 1行で入れる
+
+Node.jsが要ります。
+
+```
+npx skills add enochan/suguyaru -g -a claude-code
+```
+
+新しい版にするときは、同じ1行をもう一度実行します。
+
+### Gitで入れる
+
+```
+git clone https://github.com/enochan/suguyaru.git ~/.claude/skills/suguyaru
+```
+
+新しい版にするときは、次を実行します。
+
+```
+git -C ~/.claude/skills/suguyaru pull
+```
+
+### zipで入れる
+
+1. [リリース](https://github.com/enochan/suguyaru/releases/latest)から`suguyaru-（番号）.zip`を保存して開きます。
+2. 中の`suguyaru`フォルダを、次の場所に置きます。`SKILL.md`が`suguyaru`のすぐ下にあれば完了です。
 
 | パソコン | 置く場所 |
 |---|---|
 | Windows | `C:\Users\（ユーザー名）\.claude\skills\suguyaru` |
 | Mac | `/Users/（ユーザー名）/.claude/skills/suguyaru` |
 
-Claudeで新しい会話を開き、`/suguyaru`が候補に出れば使えます。出ないときは、Claudeを開き直してください。
+新しい版にするときは、フォルダごと置き換えます。
 
-やめるときは、`suguyaru`のフォルダを消します。作ったボードは残ります。
+### 入ったか確かめる
+
+Claudeで新しい会話を開き、`/suguyaru`が候補に出れば使えます。出ないときは、Claudeを開き直してください。やめるときは、`suguyaru`のフォルダを消します。作ったボードは残ります。
 
 ## はじめかた
 
@@ -132,6 +185,13 @@ Claudeで新しい会話を開き、`/suguyaru`が候補に出れば使えます
 - `scripts/`のコードは、手元のファイルを読み書きするだけで、外部とは通信しません。
 - 個人情報や機密情報の扱いは、所属組織の決まりに従ってください。
 
+## 限界
+
+- ボードの画面と手順は日本語だけです。営業日は日本の祝日で数えます。
+- 読み取りはClaudeが行うので、やることや期限の抜け、読み違いは起こります。ボードを材料と見比べてから進めてください。
+- 画面の試験はChromeで行っています。スマホはChromeで画面の幅を狭めて確かめたもので、実機ではまだ試していません。
+- Claude以外のAIのツールでは動きません。ボードがClaudeのArtifactを使うためです。
+
 ## 作りについて
 
 答えが1つに決まる仕事はコードが、読み取りと文章はClaudeが受け持ちます。
@@ -149,32 +209,21 @@ tests/        データと画面の試験
 evals/        Claudeに解かせて出来を見る課題
 VERSION       いまの版の番号
 CHANGELOG.md  版ごとの変更
+CONTRIBUTING.md  直すときと、版を出すときの手順
 docs/         紹介ページ（index.html）と、このREADMEの画像
 ```
 
-直したときは、次の2つを通してください。画面の試験にはChromeかEdgeが要り、1分ほどかかります。
+## 不具合の報告と提案
 
-```
-python -m unittest tests/test_data.py
-python -m unittest tests/test_screen.py
-```
+[Issues](https://github.com/enochan/suguyaru/issues)へどうぞ。**実際の案件の内容、氏名、連絡先は書かないでください。** 画面の画像を付けるときは、見本のボードで撮ると安全です。
 
-### 版の出し方
-
-ふだんの変更は`dev`に集め、出すときに`main`へ入れます。`main`は、いつでも使える版だけにします。
-
-1. `dev`から枝を作って直し、`dev`へのプルリクエストを出します。使う人に関わる変更は、[CHANGELOG.md](CHANGELOG.md)の先頭に`## 未リリース`の見出しを作って書き足します。
-2. 出すときは、`dev`で`VERSION`の番号を上げ、`## 未リリース`をその番号に変えます。番号の決め方はCHANGELOG.mdにあります。
-3. `dev`から`main`へのプルリクエストを出して入れます。このときsquashは使いません。`dev`と`main`の履歴がずれるためです。
-4. 試験に通ると、タグ（`v0.1.0`の形）とリリースが自動でできます。`VERSION`が前と同じなら、何も出ません。
-
-入っている版は`python scripts/board.py --version`で分かります。
-
-不具合の報告や見本に、実際の案件の内容、氏名、連絡先を入れないでください。
+コードや手順を直すときは、[CONTRIBUTING.md](CONTRIBUTING.md)を見てください。
 
 ## ライセンス
 
 [MIT License](LICENSE)です。仕事でも個人でも、自由に使い、直し、配れます。配るときは、`LICENSE`の著作権表示と許諾文を残してください。無保証です。
+
+個人で作ったもので、Anthropicの公式のものではありません。
 
 ## In English
 
@@ -183,7 +232,9 @@ python -m unittest tests/test_screen.py
 Claude drafts and checks. You do the sending and publishing.
 
 - **Requires**: Claude desktop app or Claude Code, a browser signed in to claude.ai, and Python 3.9+ (standard library only)
-- **Install**: put this folder at `~/.claude/skills/suguyaru`
-- **Start**: `/suguyaru`, followed by your email or brief
+- **Install**: `npx skills add enochan/suguyaru -g -a claude-code`, or clone this repository to `~/.claude/skills/suguyaru`
+- **Start**: `/suguyaru`, followed by your email or brief. To see a sample first, send `/suguyaru 見本を見せて。`
 - **Language**: the board and instructions are in Japanese, and business days follow Japanese public holidays
 - **License**: [MIT](LICENSE)
+
+This is a personal project, not an official Anthropic product.
