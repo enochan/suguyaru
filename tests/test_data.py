@@ -91,6 +91,7 @@ class Check(unittest.TestCase):
             ("動詞で終わっていない", lambda d: d[T].update(title="会場への電話の件")),
             ("並び順", lambda d: d["todos/t02"].update(order=1)),
             ("人の名前らしい", lambda d: d[T].update(title="架空さんに電話する")),
+            ("番号に # を付ける", lambda d: d[T].update(title="架空のPR 12を見る")),
             ("存在しない日", lambda d: d[T].update(warn="2/30までに返事")),
             ("メールアドレス", lambda d: d[T].update(how=["a@mihon.invalid"])),
             ("電話番号", lambda d: d[T].update(how=["０９０ １２３４ ５６７８"])),
@@ -101,7 +102,7 @@ class Check(unittest.TestCase):
 
     def test_間違いでないものは通す(self):
         d = copy.deepcopy(SAMPLE)
-        d["todos/t01"]["how"] = ["2027-01-12に14:00〜16:00、受付番号 1024", "24/7で受付。1/2の大きさに切る", "担当者さん、お客様、業者さんに伝える", "2/11（木・祝）は休み", "用紙の仕様、空模様"]
+        d["todos/t01"]["how"] = ["2027-01-12に14:00〜16:00、受付番号 1024", "24/7で受付。1/2の大きさに切る", "担当者さん、お客様、業者さんに伝える", "2/11（木・祝）は休み", "用紙の仕様、空模様", "PR #12とIssue #7を見る"]
         self.assertEqual(rules.check(d, TODAY), ([], OWN))
 
 
