@@ -1,0 +1,308 @@
+"""データまわりの試験。python -m unittest discover -s tests で、画面の試験と一緒に動く"""
+import contextlib, copy, datetime, io, json, pathlib, sys, tempfile, unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.dont_write_bytecode = True
+import board, days, rules, sync
+
+TODAY = datetime.date(2027, 1, 12)
+SAMPLE = json.loads((ROOT / "references" / "sample-board.json").read_text(encoding="utf-8"))
+OWN = rules.check(SAMPLE, TODAY)[1]  # 見本にもともと出る「確認」
+
+
+def quiet(f, *a):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = f(*a)
+    return code, out.getvalue()
+
+
+class Days(unittest.TestCase):
+    def test_内閣府の一覧と同じ(self):
+        want = {2026: "1/1 1/12 2/11 2/23 3/20 4/29 5/3 5/4 5/5 5/6 7/20 8/11 9/21 9/22 9/23 10/12 11/3 11/23",
+                2027: "1/1 1/11 2/11 2/23 3/21 3/22 4/29 5/3 5/4 5/5 7/19 8/11 9/20 9/23 10/11 11/3 11/23"}
+        for y, l in want.items():
+            self.assertEqual(" ".join(f"{d.month}/{d.day}" for d in sorted(days.holidays(y))), l)
+
+    def test_営業日を祝日込みで数える(self):
+        out = "\n".join(days.report("2027-02-26", -3, TODAY))
+        self.assertIn("2/19（金）までに送る（2027-02-19）", out)
+        self.assertIn("2/22（月）までに送る（2027-02-22）", out)
+        self.assertIn("2/23（火）天皇誕生日", out)
+        self.assertEqual(days.shift(datetime.date(2027, 2, 19), 3), datetime.date(2027, 2, 25))
+
+    def test_締切が休みの日(self):
+        out = days.report("2027-02-28", -1, TODAY)
+        self.assertEqual(out[0], "2/28（日）：土日")
+        self.assertEqual(sum("2/25（木）までに送る" in x for x in out), 2)
+
+
+class Check(unittest.TestCase):
+    """わざと入れた間違いを、必ず見つける"""
+
+    def find(self, where, text, change):
+        d = copy.deepcopy(SAMPLE)
+        change(d)
+        err, warn = rules.check(d, TODAY)
+        got = err if where == "直す" else [w for w in warn if w not in OWN]
+        self.assertTrue(any(text in x for x in got), f"見逃し：{text} / {err} {warn}")
+
+    def test_見本に直す所はない(self):
+        self.assertEqual(rules.check(SAMPLE, TODAY)[0], [])
+        self.assertTrue(all("祝日" in w for w in OWN), OWN)
+
+    def test_直すもの(self):
+        T, B, X = "todos/t01", "board/main", "decisions/d01"
+        for text, change in [
+            ("曜日が違う", lambda d: d[T].update(warn="1/14（火）までに返事")),
+            ("存在しない日付", lambda d: d[T].update(warn="2/30（火）までに返事")),
+            ("duee という項目はない（due のことか）", lambda d: d[T].update(duee="2027-01-20")),
+            ("linkLable という項目はない", lambda d: d[T].update(linkLable="x")),
+            ("note という項目はない", lambda d: d[B]["about"][2]["links"][0].update(note="x")),
+            ("linkLabel という項目はない", lambda d: d[B]["about"].append({"k": "資料", "link": "https://example.com", "linkLabel": "開く"})),
+            ("選択肢にない", lambda d: d[X].update(choice="zzz", status="done")),
+            ("選んだもの（choice）がない", lambda d: d[X].update(status="done")),
+            ("reply が空", lambda d: d[T].update(done=True, status="waiting")),
+            ("今日より先", lambda d: d[B].update(updated="2027-02-01")),
+            ("文字コード", lambda d: d[T].update(title="\\u4f1a場に電話する")),
+            ("実在する日付", lambda d: d[T].update(due="2027-02-30")),
+            ("https://", lambda d: d[T].update(link="http://example.com/a")),
+            ("flow という項目はない", lambda d: d[B].update(flow=["企画"])),
+            ("true か false", lambda d: d[T].update(done="false")),
+            ("0・1・2", lambda d: d[T].update(p="P0") or d[T].update(p=5)),
+            ("文字で書く", lambda d: d[T].update(title=["x"])),
+            ("並びにする", lambda d: d[T].update(how="電話する")),
+            ("k がない", lambda d: d[B].update(extras=[{"t": "費用", "rows": [{"v": "b"}]}])),
+            ("使えないパス", lambda d: d.update({"todo/t1": {}})),
+            ("end より後", lambda d: d["plan/p01"].update(start="2027-03-01")),
+        ]:
+            with self.subTest(text):
+                self.find("直す", text, change)
+
+    def test_読んで判断するもの(self):
+        T, B = "todos/t01", "board/main"
+        for text, change in [
+            ("節目が", lambda d: d.update({f"plan/m{i}": {"order": 9 + i, "name": "x", "start": "2027-02-01", "milestone": True} for i in range(5)})),
+            ("名前だけにする", lambda d: d[B]["about"][3]["links"][0].update(label="企画書を開く")),
+            ("期限切れ", lambda d: d[B].update(waits=[{"who": "会場", "what": "返事", "due": "2027-01-04"}])),
+            ("今日でない", lambda d: d[B].update(updated="2027-01-11")),
+            ("headline が長い", lambda d: d[B].update(headline="あ" * 61)),
+            ("動詞で終わっていない", lambda d: d[T].update(title="会場への電話の件")),
+            ("並び順", lambda d: d["todos/t02"].update(order=1)),
+            ("人の名前らしい", lambda d: d[T].update(title="架空さんに電話する")),
+            ("存在しない日", lambda d: d[T].update(warn="2/30までに返事")),
+            ("メールアドレス", lambda d: d[T].update(how=["a@mihon.invalid"])),
+            ("電話番号", lambda d: d[T].update(how=["０９０ １２３４ ５６７８"])),
+            ("パスワード", lambda d: d[T].update(how=["パスワードは MIHON-0000"])),
+        ]:
+            with self.subTest(text):
+                self.find("確認", text, change)
+
+    def test_間違いでないものは通す(self):
+        d = copy.deepcopy(SAMPLE)
+        d["todos/t01"]["how"] = ["2027-01-12に14:00〜16:00、受付番号 1024", "24/7で受付。1/2の大きさに切る", "担当者さん、お客様、業者さんに伝える", "2/11（木・祝）は休み", "用紙の仕様、空模様"]
+        self.assertEqual(rules.check(d, TODAY), ([], OWN))
+
+
+class Intake(unittest.TestCase):
+    def test_聞くことは5問まで(self):
+        ask, sure, dark = sync.intake({})
+        self.assertEqual((len(ask), sure, dark), (5, [], []))
+        code, out = quiet(sync.show_intake, {"more": {"部数は？": ""}})
+        self.assertEqual(code, 0)
+        self.assertIn("5問", out)
+        self.assertIn("残り1問は聞かず", out)
+
+    def test_材料から分かったことは聞かない(self):
+        ask, sure, _ = sync.intake({"goal": "配り終える", "deadline": {"guess": "2/17"}, "now": "不明", "role": "全部決められる", "sources": "なし"})
+        self.assertEqual((ask, sure), ([], [("相手と期限", "2/17")]))
+
+    def test_このまま作ってと言われたら聞かない(self):
+        ask, sure, dark = sync.intake({"goal": "配り終える", "now": {"guess": "印刷待ち"}, "go": True})
+        self.assertEqual((ask, sure, len(dark)), ([], [], 4))
+
+
+class Cloud:
+    """データベースのまね。版が合わない書き込みは、全部やめる"""
+
+    def __init__(self, folder):
+        self.dir, self.docs = pathlib.Path(folder), {}
+
+    def write(self, out):
+        lists = [json.loads(l) for l in out.splitlines() if l.startswith("[{")]
+        for items in lists:
+            for x in items:
+                if x.get("ifVersion") != self.docs.get(x["path"], {}).get("version"):
+                    raise RuntimeError("version_mismatch")
+            for x in items:
+                now = self.docs.get(x["path"], {"version": 0, "data": {}})
+                if x["op"] == "delete":
+                    del self.docs[x["path"]]
+                    continue
+                d = json.loads(pathlib.Path(x["file_path"]).read_text(encoding="utf-8"))
+                m = d if x["op"] == "set" else {k: v for k, v in {**now["data"], **d}.items() if v != {"__delete__": True}}
+                self.docs[x["path"]] = {"version": now["version"] + 1, "data": m}
+
+    def press(self, i, path, kind, text, state="sent", **data):
+        self.docs[f"inbox/{i}"] = {"version": 1, "data": {"path": path, "kind": kind, "text": text, "at": i, "state": state}}
+        x = self.docs[path]
+        self.docs[path] = {"version": x["version"] + 1, "data": {**x["data"], **data}}
+
+    def pull(self, **k):
+        pairs = []
+        for c in sync.COLL:
+            rows = [json.dumps({"notice": "", "id": p.split("/")[1], **x}) for p, x in self.docs.items() if p.startswith(c + "/")]
+            f = self.dir / f"{c}.txt"
+            f.write_text("\n".join(rows), encoding="utf-8")
+            pairs.append(f"{c}={f if rows else '-'}")
+        return quiet(sync.pull, self.dir, pairs, TODAY, k.get("retry", False), k.get("same"))
+
+    def patch(self, **p):
+        f = self.dir / "patch.json"
+        f.write_text(json.dumps({**json.loads(f.read_text(encoding="utf-8")), **p}, ensure_ascii=False), encoding="utf-8")
+        return quiet(sync.apply, self.dir, TODAY)
+
+    def __getitem__(self, p):
+        return self.docs[p]["data"]
+
+
+class RoundTrip(unittest.TestCase):
+    """作る→押す→読む→直す→書く、を通しで"""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.dir = pathlib.Path(t.name)
+        (self.dir / "in.json").write_text(json.dumps(SAMPLE), encoding="utf-8")
+        (self.dir / "intake.json").write_text(json.dumps({"goal": "開く", "deadline": "2/20", "now": "会場待ち", "role": "不明", "sources": "なし"}), encoding="utf-8")
+        self.c = Cloud(self.dir)
+        code, out = quiet(sync.start, self.dir / "in.json", self.dir / "intake.json", self.dir / "out", TODAY, False)
+        self.assertEqual(code, 0, out)
+        self.c.write(out)
+
+    def test_作ったものが書いたとおりで_聞けなかったことが載る(self):
+        code, out = self.c.pull(same=self.dir / "out" / "board.json")
+        self.assertEqual(code, 0)
+        self.assertIn("書いたとおり", out)
+        self.assertEqual(self.c["unknowns/ask-role"]["title"], "役割と決める人")
+        self.assertIn("<title>公開講座の開催準備｜すぐやる</title>", (self.dir / "out" / "index.html").read_text(encoding="utf-8"))
+
+    def test_質問が残っていたら作らない(self):
+        (self.dir / "intake.json").write_text("{}", encoding="utf-8")
+        with self.assertRaises(sync.Stop):
+            sync.start(self.dir / "in.json", self.dir / "intake.json", self.dir / "out", TODAY, False)
+
+    def test_押された内容を反映する(self):
+        c = self.c
+        c.press("1", "todos/t01", "done", "【できた】1", done=True, status="open", threadId="T1")
+        c.press("2", "todos/t01", "reopen", "【未完了】", done=False)
+        c.press("3", "todos/t01", "done", "【できた】取れない", "saved", done=True)
+        c.press("4", "decisions/d01", "decide", "【判断】オンライン", choice="online", status="open", note="録画する")
+        c.press("5", "todos/t03", "request", "【依頼】" + SAMPLE["todos/t03"]["asks"][0]["text"])
+        code, out = c.pull()
+        self.assertEqual(out.count("（あとで押し直し）"), 2)
+        self.assertIn("（Claudeに届いていなかった）", out)
+        self.assertIn("返信先のスレッド：T1", out)
+        code, out = c.patch(set={"todos/t03": {"link": "https://example.com/draft", "linkLabel": "下書き"}, "todos/t09": {"order": 9, "title": "講師に連絡する", "kind": "連絡", "due": "2027-01-15", "how": ["送る"]},
+                                 "board/main": {"headline": "オンラインで開くと決まりました", "waits": []}, "unknowns/ask-role": None}, log=["オンラインに決まった"])
+        self.assertEqual(code, 0, out)
+        c.write(out)
+        self.assertEqual((c["todos/t01"]["status"], c["decisions/d01"]["status"], c["todos/t03"]["status"]), ("done", "done", "open"))
+        self.assertEqual((c["decisions/d01"]["note"], c["todos/t01"]["threadId"]), ("録画する", "T1"))
+        self.assertEqual((c["todos/t03"]["asks"], c["todos/t09"]["done"], c["todos/t09"]["status"]), ([], False, "open"))
+        self.assertEqual(c["log/main"]["items"][-1], {"at": "1/12", "text": "オンラインに決まった"})
+        self.assertEqual(len(c["log/main"]["items"]), len(SAMPLE["log/main"]["items"]) + 1)
+        self.assertNotIn("unknowns/ask-role", c.docs)
+        self.assertIn("まだ反映していない0件", c.pull()[1])
+
+    def test_返答を書けば_返答ありになる(self):
+        self.c.press("1", "todos/t01", "ask", "【質問】")
+        self.c.pull()
+        code, out = self.c.patch(set={"todos/t01": {"reply": "窓口は15時までです。"}})
+        self.c.write(out)
+        self.assertEqual(self.c["todos/t01"]["status"], "waiting")
+
+    def test_書き忘れを知らせる(self):
+        self.c.press("1", "todos/t01", "done", "【できた】", done=True)
+        self.c.press("2", "todos/t02", "ask", "【質問】")
+        self.c.pull()
+        code, out = self.c.patch()
+        for t in ("のままでよいか", "作業記録（log）が空", "todos/t02: 聞かれたこと"):
+            self.assertIn(t, out)
+        self.assertIn("反映していない内容が2件残る", self.c.patch(seen=[])[1])
+
+    def test_操作とぶつかったらやり直せる(self):
+        c = self.c
+        c.press("1", "decisions/d01", "decide", "【判断】", choice="online", status="open")
+        c.pull()
+        code, out = c.patch(set={"board/main": {"headline": "決まりました"}}, log=["決まった"])
+        c.press("2", "decisions/d01", "decide", "【判断】", choice="delay")
+        with self.assertRaises(RuntimeError):
+            c.write(out)
+        code, out = c.pull(retry=True)
+        self.assertIn("前に読んだあと変わった所：decisions/d01", out)
+        self.assertIn("あとから届いた内容（反映したら patch.json の seen に足す）：2", out)
+        code, out = c.patch(seen=["1", "2"])
+        c.write(out)
+        self.assertEqual((c["decisions/d01"]["choice"], c["decisions/d01"]["status"]), ("delay", "done"))
+        self.assertEqual(c["board/main"]["headline"], "決まりました")
+
+    def test_間違った直しは書き込みにならない(self):
+        self.c.pull()
+        code, out = self.c.patch(set={"todos/t01": {"warn": "1/14（火）まで"}})
+        self.assertEqual(code, 1)
+        self.assertNotIn("db_write_files", out)
+        for bad in ({"inbox/1": {"state": "done"}}, {"todos/t01": {"threadId": "x"}}, {"log/main": {"items": []}}, {"board/main": None}):
+            with self.assertRaises(sync.Stop):
+                self.c.patch(set=bad)
+
+    def test_読み忘れた集まりがあれば止まる(self):
+        with self.assertRaises(sync.Stop):
+            sync.docs(["board=-"])
+
+
+class Command(unittest.TestCase):
+    """入り口。並び順が違っても動き、終了コードで進めるかが分かる"""
+
+    def run_(self, *a):
+        old, sys.argv = sys.argv, ["board.py", *map(str, a)]
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                return board.main()
+        except SystemExit as e:
+            return e.code
+        finally:
+            sys.argv = old
+
+    def test_通しで動く(self):
+        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), "utf-8")):
+            t = pathlib.Path(t)
+            self.assertEqual(self.run_("intake", t / "intake.json"), 0)
+            self.assertEqual(self.run_("days", "2027-02-26", "-3"), 0)
+            self.assertEqual(self.run_("days", "2027-02-30"), 2)
+            self.assertEqual(self.run_("sample", t / "b.json", "--today", "2027-01-12"), 0)
+            self.assertEqual(self.run_("start", t / "b.json", t / "out"), 1)
+            self.assertEqual(self.run_("start", t / "b.json", t / "out", "--sample", "--today", "2027-01-12"), 0)
+            data = json.loads((t / "out" / "board.json").read_text(encoding="utf-8"))
+            pairs = []
+            for c in sync.COLL:
+                rows = [json.dumps({"id": p.split("/")[1], "data": d, "version": 1}) for p, d in data.items() if p.startswith(c + "/")]
+                (t / f"{c}.txt").write_text("\n".join(rows), encoding="utf-8")
+                pairs.append(f"{c}={c + '.txt' if rows else '-'}")
+            self.assertEqual(self.run_("pull", t, "--from", t, *pairs, "--same", t / "out" / "board.json", "--today", "2027-01-12"), 0)
+            self.assertEqual(self.run_("apply", t, "--today", "2027-01-12"), 0)
+            self.assertEqual(self.run_("preview", t / "state.json", t / "p.html", "--today", "2027-01-12"), 0)
+
+
+class Sample(unittest.TestCase):
+    def test_どの日に作っても見本に直す所はない(self):
+        for n in range(0, 800, 7):
+            t = TODAY + datetime.timedelta(days=n)
+            err, warn = rules.check(board.sample(t), t)
+            self.assertEqual(err, [], t)
+            self.assertTrue(all("祝日" in w for w in warn), (t, warn))
+
+
+if __name__ == "__main__":
+    unittest.main()

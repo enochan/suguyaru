@@ -1,0 +1,396 @@
+"""質問の抜けを見る（intake）、作る材料をそろえる（start）、読む（pull）、直す（apply）"""
+import datetime, html, json, os, pathlib, re
+
+import days, rules
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+COLL = ("board", "todos", "decisions", "unknowns", "plan", "log", "inbox")
+CAPS = {"comments": {}, "downloads": True, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}
+BATCH = 50  # db_write_files が1回に受け付ける数
+
+# 作る前に、本人から集めること。上から順に聞く
+SLOTS = {
+    "goal": ("終わりの形", "どうなったら、この件は終わりですか"),
+    "deadline": ("相手と期限", "誰に、いつまでに、何を返しますか"),
+    "now": ("いまの状況", "もう済んだことと、いま止まっていることは何ですか"),
+    "role": ("役割と決める人", "自分で決められることは何ですか。ほかの人の承認が要ることはありますか"),
+    "sources": ("材料と触れない範囲", "見ておくべきメール・資料・チャンネルはありますか（URLか貼り付けで）。探さないほうがよい場所や、触れないほうがよいことはありますか"),
+}
+# 聞いても分からなかったとき、「まだ分からないこと」に載せる文。材料の範囲は本人への確認だけなので載せない
+DARK = {
+    "goal": "どうなったら終わりかが、まだ決まっていません。",
+    "deadline": "誰に、いつまでに返すかが、まだはっきりしていません。",
+    "now": "どこまで済んでいるかが、まだ確かめられていません。",
+    "role": "自分で決められることと、承認が要ることの区別が、まだ分かっていません。",
+    "more": "本人もまだ分かっていません。",
+}
+MAX = 5
+UNKNOWN = "不明"
+
+# 押された内容ごとに、見直す所
+FIX = {
+    "done": "次のやること、相手に送ったなら waits、終わった plan の done。verify が付いていれば実物を見る",
+    "reopen": "戻した理由に合わせて how と plan の done",
+    "decide": "決定で変わる todos（文面も）・about・summary・plan・waits・unknowns。相手に聞く、断る、知らせることは todos に足す",
+    "ask": "reply に、その場で手が動く答え",
+    "request": "頼まれた下書きや入力をして、link と reply、題（「内容を見て送る」など）",
+}
+WORD = {"done": "できた", "reopen": "未完了に戻した", "decide": "決めた", "ask": "質問・報告", "request": "依頼"}
+OWN = ("threadId", "doneAt", "decidedAt")  # ボードかこのコードが書く項目
+
+
+class Stop(Exception):
+    """続けられない理由。そのまま表示する"""
+
+
+def real(path):
+    """Windowsの長い名前でも開けるようにする"""
+    p = os.path.abspath(path)
+    return "\\\\?\\" + p if os.name == "nt" and not p.startswith("\\\\") else p
+
+
+def read(path):
+    try:
+        with open(real(path), encoding="utf-8-sig") as f:
+            return f.read()
+    except OSError:
+        raise Stop(f"ファイルを開けない：{path}")
+
+
+def load(path):
+    try:
+        return json.loads(read(path))
+    except json.JSONDecodeError as e:
+        raise Stop(f"JSONの書き方が違う：{path} の{e.lineno}行目（{e.msg}）")
+
+
+def save(path, data):
+    pathlib.Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(real(path), "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=1))
+
+
+def plain(state):
+    """state.json（版つき）を、点検や控えに使う「パス：中身」に戻す"""
+    return {p: x["data"] for p, x in state["docs"].items() if not p.startswith(rules.SKIP)}
+
+
+# ---- 質問 ----
+
+def intake(data):
+    """(聞くこと, 確かめること, 分からないままのこと)"""
+    if not isinstance(data, dict) or not isinstance(data.get("more", {}), dict):
+        raise Stop("intake.json は「項目：答え」の { } にする（more も { }）")
+    extra = [k for k in data if k not in (*SLOTS, "more", "go")]
+    if extra:
+        raise Stop(f"intake.json に使えない項目がある：{'、'.join(extra)}")
+    ask, sure, dark = [], [], []
+    for key, name, q, a in [(k, n, q, data.get(k)) for k, (n, q) in SLOTS.items()] + [("more", q, q, a) for q, a in data.get("more", {}).items()]:
+        guess = a.get("guess") if isinstance(a, dict) else None
+        if a == UNKNOWN or data.get("go") and (not a or guess):
+            dark.append((key, name, q, guess))
+        elif guess:
+            sure.append((name, guess))
+        elif not a:
+            ask.append((name, q))
+        elif not isinstance(a, str):
+            raise Stop(f"intake.json の {name} は、文字か {{\"guess\": \"…\"}} で書く")
+    return ask, sure, dark
+
+
+def show_intake(data):
+    ask, sure, dark = intake(data)
+    n = len(ask) + len(sure)
+    if not n:
+        print("質問は済んだ。ボードを作れる")
+    else:
+        print(f"本人に1回でまとめて聞く（{min(n, MAX)}問）")
+        rows = [f"確かめる｜{a}：「{g}」で合っているか" for a, g in sure] + [f"聞く｜{q}" if a == q else f"聞く｜{a}：{q}" for a, q in ask]
+        for i, r in enumerate(rows[:MAX], 1):
+            print(f"{i}. {r}")
+        if n > MAX:
+            print(f"残り{n - MAX}問は聞かず、答えを「{UNKNOWN}」にする")
+    for _, name, _, _ in dark:
+        print(f"分からないまま進む：{name}")
+    return 0
+
+
+# ---- 作る ----
+
+def start(board, given, out, today, sample):
+    data = load(board)
+    if not sample:
+        if not given:
+            raise Stop("--intake intake.json が要る（見本なら --sample）")
+        ask, sure, dark = intake(load(given))
+        if ask or sure:
+            raise Stop("まだ聞いていないことがある。先に board.py intake で確かめて、本人に聞く")
+        if isinstance(data, dict):
+            n = max([u.get("order", 0) for p, u in data.items() if p.startswith("unknowns/") and isinstance(u, dict) and isinstance(u.get("order", 0), (int, float))] or [0])
+            for i, (key, name, q, guess) in enumerate([x for x in dark if x[0] in DARK], 1):
+                # 自分の言葉で書き直したいときは、同じパスで board.json に書いておく
+                data.setdefault(f"unknowns/ask-{key}" + (f"{i}" if key == "more" else ""),
+                                {"order": n + i, "title": name, "text": DARK[key] + (f"いまの見立て：{guess}" if guess else ""), "resolved": False})
+    if isinstance(data, dict):
+        for p, d in data.items():
+            if isinstance(d, dict):
+                if p.startswith(("todos/", "decisions/")):
+                    d.setdefault("status", "open")
+                if p.startswith("todos/"):
+                    d.setdefault("done", False)
+                if p.startswith("unknowns/"):
+                    d.setdefault("resolved", False)
+    err, warn = rules.check(data, today)
+    tell(err, [] if sample else warn)
+    if err:
+        return 1
+    title = data["board/main"]["name"] + "｜すぐやる" + ("（見本）" if sample else "")
+    page = (ROOT / "assets" / "board.html").read_text(encoding="utf-8")
+    if page.count("<title>すぐやる</title>") != 1:
+        raise Stop("assets/board.html の題が見つからない")
+    out = pathlib.Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.html").write_text(page.replace("<title>すぐやる</title>", f"<title>{html.escape(title)}</title>"), encoding="utf-8")
+    save(out / "board.json", data)
+    print(f"題：{title}")
+    print(f"ページ：{out / 'index.html'}")
+    print("宣言：" + json.dumps(CAPS))
+    batches(out, [("set", p, d, None) for p, d in data.items()])
+    print(f"書いたあと：7つの集まりを読み、pull に --same \"{out / 'board.json'}\" を付けて確かめる")
+    return 0
+
+
+def batches(out, ops):
+    """書き込む中身を1件ずつファイルにし、db_write_files にそのまま渡す一覧を出す"""
+    folder = pathlib.Path(out).resolve() / "write"
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.json"):
+        old.unlink()
+    items = []
+    for op, path, d, version in ops:
+        f = folder / (path.replace("/", "-") + ".json")
+        save(f, d)
+        items.append({"op": op, "path": path, "file_path": str(f), **({} if version is None else {"ifVersion": version})})
+    n = -(-len(items) // BATCH)
+    for i in range(n):
+        print(f"書き込み {i + 1}/{n}（db_write_files の files）：")
+        print(json.dumps(items[i * BATCH:(i + 1) * BATCH], ensure_ascii=False))
+
+
+def tell(err, warn):
+    for e in err:
+        print("直す：" + e)
+    for w in warn:
+        print("確認：" + w)
+
+
+# ---- 読む ----
+
+def docs(pairs, base=""):
+    given = {}
+    for x in pairs:
+        c, eq, f = x.partition("=")
+        if not eq or c not in COLL or not f:
+            raise Stop(f"「集まり=ファイル」の形にする：{x}（集まりは {' '.join(COLL)}、空なら =- ）")
+        given[c] = f if f == "-" else os.path.join(base, f)
+    lack = [c for c in COLL if c not in given]
+    if lack:
+        raise Stop(f"読んでいない集まりがある：{'、'.join(lack)}。中身が空なら「{lack[0]}=-」と書く")
+    out = {}
+    for c, f in given.items():
+        if f == "-":
+            continue
+        for line in read(f).splitlines():
+            if not line.strip():
+                continue
+            try:
+                x = json.loads(line)
+                out[f"{c}/{x['id']}"] = {"version": x["version"], "data": x["data"]}
+            except (json.JSONDecodeError, KeyError, TypeError):
+                raise Stop(f"{c} のファイルが、1行に1件の形（id・data・version）になっていない")
+    if "board/main" not in out:
+        raise Stop("board/main がない。ボードのURLが合っているか確かめる")
+    return out
+
+
+def pending(state):
+    l = [(p[6:], x["data"]) for p, x in state["docs"].items() if p.startswith("inbox/") and x["data"].get("state") != "done"]
+    return sorted(l, key=lambda x: (str(x[1].get("at", "")), x[0]))
+
+
+def pull(folder, pairs, today, retry, same, base=""):
+    folder = pathlib.Path(folder)
+    state = {"docs": docs(pairs, base)}
+    data = plain(state)
+    if same:
+        want = load(same)
+        bad = [p for p in {**want, **data} if want.get(p) != data.get(p)]
+        if bad:
+            raise Stop("書いたものと違う：" + "、".join(sorted(bad)))
+        print(f"書いたとおり（{len(want)}件）")
+    old = load(folder / "state.json") if retry else None
+    if retry and not (folder / "patch.json").exists():
+        raise Stop("やり直す patch.json がない")
+    save(folder / "state.json", state)
+    new = pending(state)
+    if retry:
+        moved = [p for p, d in data.items() if old["docs"].get(p, {}).get("data") != d]
+        gone = [p for p in plain(old) if p not in data]
+        print("前に読んだあと変わった所：" + ("、".join(moved + gone) or "なし"))
+        late = [i for i, _ in new if i not in {k for k, _ in pending(old)}]
+        if late:
+            print("あとから届いた内容（反映したら patch.json の seen に足す）：" + "、".join(late))
+    else:
+        save(folder / "patch.json", {"set": {}, "log": [], "seen": [i for i, _ in new]})
+    overview(data, today)
+    inbox(state, new)
+    err, warn = rules.check(data, today)
+    warn = [w for w in warn if "期間に祝日がある" not in w and "updated が今日でない" not in w]  # 日程を作るときに見れば足りる、apply が直す
+    if err or warn:
+        print("\n## 点検")
+        tell(err, warn)
+    print(f"\n変更は {folder / 'patch.json'} に書く")
+    return 0
+
+
+def overview(data, today):
+    m = data["board/main"]
+
+    def by(x):
+        d = days.parse(x)
+        return f"（{days.show(d)}まで{'・期限切れ' if d < today else ''}）" if d else ""
+
+    print(f"# {m.get('name', '')}（今日は{days.show(today)}）\nいまの状況：{m.get('headline', '')}")
+    for w in m.get("waits") or []:
+        print(f"待ち：{w.get('who')}｜{w.get('what')}{by(w.get('due'))}")
+    live = [(rules.level(d, today), d.get("order") or 0, p, d) for p, d in data.items() if p.startswith(("todos/", "decisions/")) and not rules.finished(p, d)]
+    for lv, _, p, d in sorted(live, key=lambda x: x[:3]):
+        print(f"P{lv} {p}｜{d.get('kind') or ('判断' if p[0] == 'd' else '')}｜{d.get('title')}{by(d.get('due'))}")
+    for p, d in data.items():
+        if p.startswith("unknowns/") and not d.get("resolved"):
+            print(f"不明 {p}｜{d.get('title')}{by(d.get('due'))}")
+        if p.startswith("plan/") and not d.get("done"):
+            print(f"段取り {p}｜{d.get('name')}：{d.get('start')}〜{d.get('end') or d.get('start')}")
+
+
+def inbox(state, new):
+    print(f"\n## 届いた内容（まだ反映していない{len(new)}件）")
+    paths = list(dict.fromkeys(d.get("path") for _, d in new))
+    for p in paths:
+        mine = [(i, d) for i, d in new if d.get("path") == p]
+        doc = state["docs"].get(p, {}).get("data")
+        print(f"\n### {p}｜{doc.get('title') if doc else 'もうない項目'}")
+        if doc and doc.get("threadId"):
+            print(f"返信先のスレッド：{doc['threadId']}")
+        # 同じボタンの押し直しは、最後の1回だけが有効
+        last = {("done" if d.get("kind") == "reopen" else d.get("kind")): i for i, d in mine}
+        for i, d in mine:
+            k = d.get("kind")
+            void = k in ("done", "reopen", "decide") and last["done" if k == "reopen" else k] != i
+            print(f"- {WORD.get(k, k)}{'（あとで押し直し）' if void else ''}{'（Claudeに届いていなかった）' if d.get('state') == 'saved' else ''}：{d.get('text')}")
+        for k in dict.fromkeys(d.get("kind") for i, d in mine if i in last.values()):
+            print(f"  見直す所（{WORD.get(k, k)}）：{FIX.get(k, '')}")
+
+
+# ---- 直す ----
+
+def apply(folder, today):
+    folder = pathlib.Path(folder)
+    state, patch = load(folder / "state.json"), load(folder / "patch.json")
+    docs_, new = state["docs"], dict(pending(state))
+    if not isinstance(patch, dict) or set(patch) - {"set", "log", "seen"}:
+        raise Stop("patch.json に使えるのは set・log・seen だけ")
+    sets, log, seen = patch.get("set", {}), patch.get("log", []), patch.get("seen", [])
+    if not isinstance(sets, dict) or any(not isinstance(x, list) or not all(isinstance(s, str) and s for s in x) for x in (log, seen)):
+        raise Stop("patch.json は set を { }、log と seen を文字の [ ] にする")
+    strange = [i for i in seen if f"inbox/{i}" not in docs_]
+    if strange:
+        raise Stop(f"seen にない番号がある：{'、'.join(strange)}")
+    before = plain(state)
+    after = json.loads(json.dumps(before))
+    diff, drop = {}, []
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for path, d in sets.items():
+        if path.startswith(rules.SKIP) or path == "log/main":
+            raise Stop(f"{path} は patch.json の set に書かない（記録は log、反映済みは seen）")
+        if d is None:
+            if path not in before or path.partition("/")[0] not in rules.HEAD:
+                raise Stop(f"{path} は消せない")
+            drop.append(path)
+            del after[path]
+            continue
+        if not isinstance(d, dict) or any(k in OWN for k in d):
+            raise Stop(f"{path}: {'・'.join(OWN)} は自動で入るので書かない")
+        diff[path] = dict(d)
+    todo = {}
+    for i in seen:
+        if i in new:
+            todo.setdefault(new[i].get("path"), []).append(new[i])
+    for path in list(diff) + [p for p in todo if p in after and p not in diff]:
+        d, old = diff.setdefault(path, {}), before.get(path)
+        full = {**(old or {}), **d}
+        if path.startswith("todos/"):
+            if old is None:
+                full["done"] = d.setdefault("done", False)
+            if d.get("done") and not (old or {}).get("done"):
+                d["doneAt"] = now
+        if path.startswith("decisions/") and d.get("choice") and d["choice"] != (old or {}).get("choice"):
+            d["decidedAt"] = now
+        if path.startswith("unknowns/") and old is None:
+            d.setdefault("resolved", False)
+        # 頼まれて作り終えたボタンは片付ける
+        asked = "\n".join(x.get("text", "") for x in todo.get(path, []) if x.get("kind") == "request")
+        if asked and "asks" not in d and (d.get("reply") or d.get("link")):
+            d["asks"] = [a for a in full.get("asks") or [] if a["text"] not in asked]
+        if path.startswith(("todos/", "decisions/")) and "status" not in d:
+            if d.get("reply"):
+                d["status"] = "waiting"
+            elif path in todo or d.get("done") or d.get("choice") or old is None:
+                d["status"] = "done" if full.get("done") or path[0] == "d" and full.get("choice") else "open"
+    changed = bool(sets or log)
+    if changed:
+        diff.setdefault("board/main", {})["updated"] = today.isoformat()
+    if log:
+        diff["log/main"] = {"items": (before.get("log/main", {}).get("items") or []) + [{"at": f"{today.month}/{today.day}", "text": t} for t in log]}
+    ops = []
+    for path, d in diff.items():
+        old = before.get(path)
+        d = {k: v for k, v in d.items() if (old or {}).get(k) != v}  # 変わる項目だけを書く
+        if not d:
+            continue
+        after[path] = {k: v for k, v in {**(old or {}), **d}.items() if v is not None}
+        if old is None:
+            ops.append(("set", path, after[path], None))
+        else:
+            ops.append(("update", path, {k: {"__delete__": True} if v is None else v for k, v in d.items()}, docs_[path]["version"]))
+    err, warn = rules.check(after, today)
+    err0, warn0 = rules.check(before, today)
+    warn = [w for w in warn if w not in warn0]
+    big = [x for l in todo.values() for x in l if x.get("kind") in ("done", "decide")]
+    if big and "headline" not in sets.get("board/main", {}):
+        warn.append(f"いまの状況は「{before['board/main'].get('headline')}」のままでよいか")
+    if big and not log:
+        warn.append("作業記録（log）が空")
+    for path, l in todo.items():
+        if any(x.get("kind") in ("ask", "request") for x in l) and path in after and not any(k in sets.get(path, {}) for k in ("reply", "link", "how", "copies")):
+            warn.append(f"{path}: 聞かれたこと、頼まれたことに、ボード上の返答がない")
+    left = [i for i in new if i not in seen]
+    if left:
+        warn.append(f"反映していない内容が{len(left)}件残る（{'、'.join(left)}）")
+    tell([e + ("（前からある。patch.json で一緒に直す）" if e in err0 else "") for e in err], warn)
+    if err:
+        return 1
+    ops += [("update", f"inbox/{i}", {"state": "done"}, docs_[f"inbox/{i}"]["version"]) for i in seen if i in new]
+    if not ops and not drop:
+        print("変わる所はない")
+        return 0
+    batches(folder, ops)
+    if drop:
+        print("消す（db_write の ops）：")
+        print(json.dumps([{"op": "delete", "path": p, "ifVersion": docs_[p]["version"]} for p in drop], ensure_ascii=False))
+    for path in todo:
+        t = docs_.get(path, {}).get("data", {}).get("threadId")
+        if t:
+            print(f"コメントで呼ばれたなら、返信するスレッド：{t}（{path}）")
+    print("版が違うと言われたら：読み直して pull に --retry を付け、もう一度 apply")
+    return 0

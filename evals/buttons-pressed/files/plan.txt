@@ -1,0 +1,4 @@
+{"id": "p01", "data": {"order": 1, "name": "企画", "start": "2026-12-21", "end": "2027-01-08", "who": "自分", "mine": true, "done": true}, "version": 3}
+{"id": "p02", "data": {"order": 2, "name": "会場の返事待ち", "start": "2027-01-06", "end": "2027-01-14", "who": "会場"}, "version": 3}
+{"id": "p03", "data": {"order": 3, "name": "案内と申込の受付", "start": "2027-01-20", "end": "2027-02-12", "who": "自分", "mine": true, "maybe": true}, "version": 3}
+{"id": "p04", "data": {"order": 4, "name": "開催", "start": "2027-02-20", "end": "2027-02-20", "who": "全員"}, "version": 3}

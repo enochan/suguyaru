@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: overdue-from-mail
+expected_outcome: |
+  催促への対応を起点に、点検を通るボードのデータとプレビューができる
+context:
+  scaffold_script: place-files.sh
