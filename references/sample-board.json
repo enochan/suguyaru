@@ -160,7 +160,7 @@
   "who": "自分",
   "mine": true,
   "maybe": true,
-  "note": "締切の前日に、残りの席数を知らせる"
+  "note": "締切前に残席を知らせる"
  },
  "plan/p04": {
   "order": 5,
