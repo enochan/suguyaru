@@ -1,8 +1,5 @@
 <p align="center">
-  <a href="https://enochan.github.io/suguyaru/"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-    <img src="docs/logo.svg" alt="すぐやる /suguyaru" width="340">
-  </picture></a>
+  <a href="https://enochan.github.io/suguyaru/"><img src="docs/logo.svg" alt="すぐやる /suguyaru" width="340"></a>
 </p>
 
 <p align="center">
