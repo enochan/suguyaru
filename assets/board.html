@@ -184,15 +184,16 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .tg::before{content:"開く"}.past[open] .tg::before{content:"閉じる"}
 .tg::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .past[open] .tg::after{margin-top:3px;transform:rotate(-135deg)}
-/* 「やること」と、いま見ている段の見出しを上に残す。次の段に入ると、段の見出しが入れ替わる。左右の影は、下を通る枠線を隠すため */
-.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;height:var(--hd)}.hd h2{margin:0}
-.hd,.p h3,.past>summary{background:var(--bg);box-shadow:-8px 0 var(--bg),8px 0 var(--bg)}
+/* いま見ている節の見出しと、「やること」の段の見出しを上に残す。次の段に入ると、段の見出しが入れ替わる。左右の影は、下を通る枠線を隠すため */
+:is(.hd,main section>h2){display:flex;align-items:center;gap:12px;height:var(--hd)}.hd{justify-content:space-between}.hd h2{margin:0}main section>h2{margin-bottom:8px}
+.hd,main section>h2,.p h3,.past>summary{background:var(--bg);box-shadow:-8px 0 var(--bg),8px 0 var(--bg)}
 .hd button{flex:none;padding:8px 0 8px 12px}.hd button:disabled{text-decoration:none}
 .p h3{margin-top:14px;padding-top:8px}
 /* 画面の高さが足りないとき（横向きのスマホなど）は、中身を優先して固定しない */
 @media(min-height:520px){
-.hd{position:sticky;top:calc(var(--bar) - 1px);z-index:3}
+:is(.hd,main section>h2){position:sticky;top:calc(var(--bar) - 1px);z-index:3}
 .p h3,.past>summary{position:sticky;top:calc(var(--bar) + var(--hd) - 2px);z-index:2}
+main section *{scroll-margin-top:var(--hd)}
 #s-todo :is(.row,.past,.row *){scroll-margin-top:calc(var(--hd) + 44px)}}
 .t s{position:absolute;top:0;bottom:0;width:0;border-left:2px dotted var(--sub)}
 .t .ms{width:8px;height:26px;min-width:0;margin:-13px 0 0 -3px;border-radius:2px;background:#c9302c}
