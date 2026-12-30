@@ -19,6 +19,8 @@ jobs:
       # Chromeがないと画面の試験は飛ばされて合格になるので、先に確かめる
       - run: google-chrome --version
       - run: python3 -m unittest tests/test_screen.py
+      # リリースの途中で失敗しないよう、画像が作れることを先に確かめる
+      - run: python3 .github/release-image.py 1.0.0 "$RUNNER_TEMP/release-image.png"
 
   release:
     needs: test
@@ -41,4 +43,14 @@ jobs:
           fi
           awk -v h="## $v" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           git archive --prefix=suguyaru/ -o "$RUNNER_TEMP/suguyaru-$v.zip" HEAD
-          gh release create "v$v" "$RUNNER_TEMP/suguyaru-$v.zip" --target "$GITHUB_SHA" --title "v$v" --notes-file "$RUNNER_TEMP/notes.md"
+          files=("$RUNNER_TEMP/suguyaru-$v.zip")
+          # メジャーかマイナーを上げたとき（末尾が0）は、ロゴと番号の画像を先頭に載せる
+          if [ "${v##*.}" = 0 ]; then
+            img="suguyaru-v$v.png"
+            python3 .github/release-image.py "$v" "$RUNNER_TEMP/$img"
+            files+=("$RUNNER_TEMP/$img")
+            { printf '![すぐやる v%s](https://github.com/%s/releases/download/v%s/%s)\n\n' "$v" "$GITHUB_REPOSITORY" "$v" "$img"
+              cat "$RUNNER_TEMP/notes.md"; } > "$RUNNER_TEMP/notes-image.md"
+            mv "$RUNNER_TEMP/notes-image.md" "$RUNNER_TEMP/notes.md"
+          fi
+          gh release create "v$v" "${files[@]}" --target "$GITHUB_SHA" --title "v$v" --notes-file "$RUNNER_TEMP/notes.md"
