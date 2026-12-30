@@ -246,6 +246,9 @@ def words(data, base):
     plain = re.sub(r"https://[^\s\"]+", "", text)
     if re.search(r"(?<![\d-])0\d{1,4}[-\s(]\d{1,4}[-\s)]\d{3,4}(?![\d-])|(?<!\d)0\d{9,10}(?!\d)", plain):
         warn.append("電話番号らしい文字列がある。載せてよいか確かめる")
+    bare = re.search(r"(?<![A-Za-z])(PR|Issue) ?(\d+)", plain)
+    if bare:
+        warn.append(f"「{bare[0]}」の番号に # を付ける（{bare[1]} #{bare[2]}）")
     if re.search(r"(?:パスワード|password|暗証番号|API ?キー|api[_ ]?key)\s*(?:は|が|[:=])\s*[\x21-\x7e]{4,}", plain, re.I):
         warn.append("パスワードやAPIキーの値らしい文字列がある。値は消し、場所だけを書く")
     role = r"(?:[者方客皆位社店屋係長当手業元先生徒]|担当)$"
