@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;700;900&display=swap">
 <style>
 /* 角度はロゴA3と同じ19度。斜めの線はすべてこの角度だけを使う */
-:root{color-scheme:light dark;--red:#c9302c;--teal:#175e7a;--bg:light-dark(#fff,#12242d);--ink:light-dark(#15262e,#f3f7f8);--sub:light-dark(#50626b,#afc0c7);--line:light-dark(#ccd7db,#35505c);--name:light-dark(#175e7a,#fff);--panel:light-dark(#fff,#1a323d);--soft:light-dark(#e6f0f4,#21404d);--link:light-dark(#175e7a,#8fd0e8);--warn:light-dark(#b3311e,#ff9d8d);--s:skewX(-19deg)}
+:root{color-scheme:light dark;--red:#c9302c;--teal:#175e7a;--bg:light-dark(#fff,#12242d);--ink:light-dark(#15262e,#f3f7f8);--sub:light-dark(#50626b,#afc0c7);--line:light-dark(#ccd7db,#35505c);--name:light-dark(#175e7a,#fff);--panel:light-dark(#fff,#1a323d);--soft:light-dark(#e6f0f4,#21404d);--link:light-dark(#175e7a,#8fd0e8);--warn:light-dark(#b3311e,#ff9d8d);--frame:light-dark(#12242d,#9fb6bf);--onframe:light-dark(#fff,#12242d);--s:skewX(-19deg)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
@@ -57,10 +57,14 @@ h1{color:#fff;font-size:clamp(26px,2.75vw,36px);font-weight:900;line-height:1.4}
 .duo{display:grid;grid-template-columns:minmax(0,5fr) 58px minmax(0,8fr);margin-top:40px;align-items:stretch}
 .slash{width:10px;margin:0 auto;border-radius:3px;background:var(--red);transform:var(--s);height:130px;align-self:center}
 .mails{align-self:center;display:grid;gap:14px}
-.mails li{background:var(--panel);border-radius:8px;padding:16px 20px}
+.mails li:not(.cap){background:var(--panel);border-radius:8px;padding:16px 20px}
 .mails b{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--sub);font-weight:400}
 .cmd{color:var(--link);font-weight:900;font-size:22px}
-.board{background:var(--panel);border-radius:10px;overflow:hidden;box-shadow:0 14px 34px rgb(12 40 52/.16)}
+/* 画面イメージは必ずこの枠に入れ、紹介の文と見分けられるようにする */
+.win{margin:0;border:3px solid var(--frame);border-radius:14px;overflow:hidden;background:var(--panel);box-shadow:0 14px 34px rgb(12 40 52/.2)}
+.win figcaption{display:flex;align-items:center;gap:14px;padding:9px 18px 11px;background:var(--frame);color:var(--onframe);font-size:14px;font-weight:700;line-height:1.5}
+.win figcaption::before{content:"";flex:none;width:44px;height:10px;background:radial-gradient(circle at 5px 5px,currentColor 4.5px,transparent 5px) 0 0/17px 10px;opacity:.55}
+.cap{font-size:14px;font-weight:700;color:var(--sub)}
 .now{background:var(--teal);color:#fff;padding:16px 24px}.now small{font-size:14px}.now strong{display:block;font-size:20px;line-height:1.5}
 .rows{padding:4px 24px 12px}
 .pri{display:flex;align-items:center;gap:12px;font-weight:700;border-bottom:3px solid var(--p);padding:18px 0 8px}
@@ -84,7 +88,7 @@ h1{color:#fff;font-size:clamp(26px,2.75vw,36px);font-weight:900;line-height:1.4}
 @media(max-width:860px){.duo{display:block}.slash{height:56px;margin:18px auto}.rows,.log,.now{padding-inline:16px}.t header{grid-template-columns:auto 1fr}.t header b{grid-column:1/-1;grid-row:2}.t time{text-align:right}}
 
 /* 逆算 */
-.plan{margin-top:44px;position:relative}
+.plan{padding:18px 26px 8px}
 .ax,.pl{display:grid;grid-template-columns:210px 1fr;align-items:center}
 .ax{font-size:14px;color:var(--sub)}.ax div,.pl div{position:relative}.ax div{height:30px}.ax div span{position:absolute;transform:translateX(-50%);white-space:nowrap}.ax .td{color:var(--warn);font-weight:700}
 .pl{border-top:1px solid var(--line);min-height:66px}.pl>span{font-weight:700;line-height:1.4}.pl small{display:block;font-weight:400;font-size:14px;color:var(--sub)}
@@ -93,7 +97,7 @@ h1{color:#fff;font-size:clamp(26px,2.75vw,36px);font-weight:900;line-height:1.4}
 .pl i.ok{background:light-dark(#a9c4ce,#4b6a77)}.pl i.wait{background:light-dark(#5b6c74,#8ba0a9)}.pl i.may{background:none;border:2px dashed var(--link)}.pl i.day{width:11px;margin-left:-5px;top:11px;height:44px;background:var(--red)}
 .pl em{position:absolute;top:19px;font-style:normal;font-weight:700;line-height:28px;white-space:nowrap}
 .tdl{position:absolute;top:0;bottom:0;border-left:2px dotted var(--warn)}
-@media(max-width:700px){.ax,.pl{grid-template-columns:1fr}.pl{padding-top:12px}.pl>div{height:52px}.pl i{top:10px}.pl i.day{top:4px;height:38px}.pl em{top:10px}.pl small{display:inline;margin-left:10px}}
+@media(max-width:700px){.ax,.pl{grid-template-columns:1fr}.pl{padding-top:12px}.pl>div{height:52px}.pl i{top:10px}.pl i.day{top:4px;height:38px}.pl em{top:10px}.plan{padding:14px 18px 6px}.pl small{display:inline;margin-left:10px}}
 
 /* 分担：赤と青緑を19度で分ける */
 .split{position:relative;overflow:clip;background:var(--teal);color:#fff}
@@ -107,13 +111,13 @@ h1{color:#fff;font-size:clamp(26px,2.75vw,36px);font-weight:900;line-height:1.4}
 .ways li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:10px 40px;padding:26px 0;border-top:1px solid var(--line)}
 .ways p{color:var(--sub)}
 .say{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:8px;padding:10px 8px 10px 20px;align-self:center}
-.say code{font:700 17px/1.6 "M PLUS 1p","Hiragino Sans",sans-serif;white-space:pre-wrap}.say code::first-letter{color:var(--warn)}
+.say code{font:700 17px/1.6 "M PLUS 1p","Hiragino Sans",sans-serif;white-space:pre-wrap}.say code i{font-style:normal;color:var(--warn)}
 .say button{flex:none;min-height:44px;min-width:104px;border:0;border-radius:6px;background:none;color:var(--link);font-weight:700}.say button:hover{background:var(--panel)}
 .setup{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px 80px;margin-top:64px;padding-top:48px;border-top:4px solid var(--teal)}
 .setup ol{counter-reset:n;margin-top:18px}.setup ol li{counter-increment:n;padding:10px 0 10px 48px;position:relative}
 .setup ol li::before{content:counter(n);position:absolute;left:4px;top:11px;width:26px;text-align:center;color:#fff;font-weight:900;z-index:1}.setup ol li::after{content:"";position:absolute;left:4px;top:11px;width:26px;height:28px;border-radius:4px;background:var(--red);transform:var(--s)}
 .setup dl{margin-top:14px;font-size:15px}.setup dt{font-weight:700;margin-top:12px}.setup dd{color:var(--sub)}.path{font-size:15px;background:var(--soft);padding:2px 8px;border-radius:4px}
-@media(max-width:700px){.ways li,.setup{grid-template-columns:minmax(0,1fr)}.say{align-items:flex-end;padding-left:16px}.say button{min-width:64px}}
+@media(max-width:700px){.ways li,.setup{grid-template-columns:minmax(0,1fr)}.say{padding-left:16px}.say button{min-width:64px}}
 
 .care{background:var(--soft)}.care .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:36px 56px}.care p{margin-top:8px}
 footer{background:#12242d;color:#fff}footer .in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 40px;padding-block:44px}footer svg{height:64px;width:auto;margin-left:-6px}footer a{color:#fff}footer p{font-size:14px}
@@ -132,19 +136,20 @@ footer{background:#12242d;color:#fff}footer .in{display:flex;flex-wrap:wrap;alig
 <h2><span>メールの山が、</span><span>今日やる1つになる</span></h2>
 <p class="lead">いちばん急ぐことが上に来ます。ボタンを押すと、状況の1文と次の作業が変わります。</p>
 <div class="duo"><ul class="mails">
+<li class="cap">渡すもの（例）</li>
 <li><b><span>講師から</span><span>1/5</span></b>2月20日で予定を確保しました。会場が決まったら教えてください。</li>
 <li><b><span>会場から</span><span>1/6</span></b>仮予約の可否は、確認して折り返します。</li>
 <li><b><span>一緒に準備する人から</span><span>1/12</span></b>案内は20日に出せそうですか？申込フォームもまだですよね。</li>
 <li><span class="cmd">/suguyaru</span><br>この件を、終わるまで一緒に進めて。</li></ul>
 <div class="slash" aria-hidden="true"></div>
-<div class="board"><div class="now" aria-live="polite"><small>いまの状況　1/12（火）</small><strong id="now"></strong></div><div class="rows" id="rows"></div><div class="log"><span id="log"></span><button id="reset" type="button">最初に戻す</button></div></div></div>
+<figure class="win"><figcaption>ボードの画面（見本。押せます）</figcaption><div class="now" aria-live="polite"><small>いまの状況　1/12（火）</small><strong id="now"></strong></div><div class="rows" id="rows"></div><div class="log"><span id="log"></span><button id="reset" type="button">最初に戻す</button></div></figure></div>
 <p class="note">案件は架空です。この見本は画面の中だけで動き、Claudeにはつながっていません。</p>
 </div></section>
 
 <section class="band" id="plan"><div class="in">
 <h2><span>動かせない日から、</span><span>逆算する</span></h2>
 <p class="lead">締切や開催日を先に置き、間に合うように並べます。営業日は祝日も入れて数え、日が進むと優先度が自動で上がります。</p>
-<div class="plan" id="gantt"></div>
+<figure class="win" style="margin-top:40px"><figcaption>「段取り」の画面のイメージ</figcaption><div class="plan" id="gantt"></div></figure>
 </div></section>
 
 <section class="band split"><div class="in">
@@ -156,9 +161,9 @@ footer{background:#12242d;color:#fff}footer .in{display:flex;flex-wrap:wrap;alig
 <h2><span>最初の一言は、</span><span>これだけ</span></h2>
 <p class="lead">最初の1件には、返事が止まっているものや、期限が近いものが向いています。</p>
 <ol class="ways">
-<li><div><h3>メールや資料がある</h3><p>続けて、文章やURLを貼ります。</p></div><div class="say"><code>/suguyaru この件を、終わるまで一緒に進めて。</code><button type="button">コピー</button></div></li>
-<li><div><h3>まだ頭の中にしかない</h3><p>質問に答えるだけで始められます。</p></div><div class="say"><code>/suguyaru</code><button type="button">コピー</button></div></li>
-<li><div><h3>先にどんなものか見たい</h3><p>架空の案件のボードが開きます。</p></div><div class="say"><code>/suguyaru 見本を見せて。</code><button type="button">コピー</button></div></li></ol>
+<li><div><h3>メールや資料がある</h3><p>続けて、文章やURLを貼ります。</p></div><div class="say"><code><i>/</i>suguyaru この件を、終わるまで一緒に進めて。</code><button type="button">コピー</button></div></li>
+<li><div><h3>まだ頭の中にしかない</h3><p>質問に答えるだけで始められます。</p></div><div class="say"><code><i>/</i>suguyaru</code><button type="button">コピー</button></div></li>
+<li><div><h3>先にどんなものか見たい</h3><p>架空の案件のボードが開きます。</p></div><div class="say"><code><i>/</i>suguyaru 見本を見せて。</code><button type="button">コピー</button></div></li></ol>
 <div class="setup"><div><h3>入れ方</h3><ol>
 <li><a href="https://github.com/enochan/suguyaru/releases">GitHubのリリース</a>からzipを保存して開く</li>
 <li>中の<b>suguyaru</b>フォルダを、下の場所に置く</li>
