@@ -79,6 +79,18 @@ summary{cursor:pointer}
 .in>*{max-width:100%}
 /* 押しても大きさと位置が変わらないように、幅と、結果を出す行を先に取っておく */
 .fin{min-width:150px}.in>[role=status]{min-height:1.9em;margin-top:-6px}
+.in>.fb+[role=status]:empty{display:none}
+/* 押したあとは、ボタンのあった場所に、したことと進み具合を出す */
+.fb{width:100%}
+.fb>div{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:44px}
+.did{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:112px;min-height:36px;padding:0 14px;border-radius:7px;background:#2e7d4f;color:#fff;font-size:15px;font-weight:700}
+.fb .txt{color:var(--sub)}
+.fb .nx{margin-left:auto}.fb .nx.main{padding-inline:11px}.fb .nx:not(.main){padding:4px 0 4px 8px;border:0;font-size:14px}
+.steps{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-height:27px;color:var(--sub);font-size:13px}
+.steps span+span::before{content:"";display:inline-block;width:14px;margin-right:6px;border-top:2px solid var(--line);vertical-align:middle}
+.steps :is(.ok1,.on,.ng){font-weight:700}
+.steps .ok1{color:var(--fin-ink)}.steps .ok1+span::before{border-color:var(--fin-line)}
+.steps .on{color:var(--acc)}.steps .ng{color:var(--bad)}
 .in ol,.in ul{padding-left:1.4em}
 .in ul{list-style:disc}
 .warn{color:var(--bad);font-weight:700}
@@ -186,7 +198,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
   <p class="sub">この案件を、Claudeと一緒に終わりまで進めるためのページです。</p>
   <h3>することは3つ</h3>
   <ol>
-    <li><b>やって、「できた」を押す</b>いちばん急ぐことが「やること」の先頭に、開いた状態で出ます。手順や貼り付ける文面は、その中にあります。「できた」を押すとClaudeに届き、状況が更新されます。</li>
+    <li><b>やって、「できた」を押す</b>いちばん急ぐことが「やること」の先頭に、開いた状態で出ます。手順や貼り付ける文面は、その中にあります。「できた」を押すとClaudeに届き、状況が更新されます。どこまで進んだかは、押した場所に出ます。</li>
     <li><b>迷ったら、書いて「送る」を押す</b>質問も結果の報告も、同じ欄に書けます。Claudeの答えは同じ場所に出ます。</li>
     <li><b>選んで、「これで決める」を押す</b>紫の「判断」が付いたものは、あなたが決めることです。選ぶときの軸も中にあります。決めた内容に合わせて、Claudeが段取りを直します。</li>
   </ol>
@@ -204,7 +216,10 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 <script>
 {
 /* 文言。別の言語で使うときはここを書き換える */
-const T={p:['今日','数日以内','数週間以内'],st:{open:'未完了',pick:'未決定',late:'期限切れ',saved:'未送信',sent:'依頼中',working:'作業中',waiting:'返答あり',done:'できた',fixed:'決定'}};
+const T={p:['今日','数日以内','数週間以内'],st:{open:'未完了',pick:'未決定',late:'期限切れ',saved:'未送信',sent:'依頼中',working:'作業中',waiting:'返答あり',done:'できた',fixed:'決定'},
+  did:'決めた',
+  /* 押したあとの進み具合。sending＝送っている途中、saved＝届かなかった、sent＝届いた、working＝作業中、done＝反映済み */
+  step:{sending:['✓ 保存','… Claudeに送信中','反映'],saved:['✓ 保存','! まだ届いていません','反映'],sent:['✓ 保存','✓ Claudeに届いた','… 反映待ち'],working:['✓ 保存','✓ Claudeに届いた','… 作業中'],done:['✓ 保存','✓ Claudeに届いた','✓ 反映した']}};
 const LS='suguyaru-draft:'+location.pathname;
 const $=i=>document.getElementById(i);
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k.filter(x=>x!=null&&x!==''));return e};
@@ -250,6 +265,16 @@ const unsent=path=>mine(path).filter(x=>x[1].state==='saved');
 /* 送っている最中は「まだ届いていない」と見せない。一瞬だけ出て消えると、何が起きたか分からないため */
 const sending=new Set(),stuck=path=>sending.has(path)?[]:unsent(path);
 const stateOf=(path,d)=>stuck(path).length?'saved':d.status==='working'?'working':mine(path).length?'sent':d.status;
+/* 「できた」「これで決める」を押したあと、どこまで進んだか。画面を離れて片付いた行や、戻した行では空になる */
+const ENDS=['done','decide'],quiet=l=>l.every(x=>ENDS.includes(x[1].kind));
+function phase(path,d){
+  if(PREVIEW)return here.has(path)&&(path[0]==='t'?d.done:d.choice)?'local':'';
+  if(path[0]==='t'?!d.done:!d.choice)return '';
+  const x=inbox.filter(x=>x[1].path===path&&[...ENDS,'reopen'].includes(x[1].kind)).at(-1)?.[1];
+  if(!x)return sending.has(path)?'sending':'';
+  if(x.kind==='reopen')return '';
+  return x.state==='saved'?sending.has(path)?'sending':'saved':x.state==='sent'&&d.status==='working'?'working':x.state;
+}
 /* 右端の札。色だけに頼らず、印と文字でも分かるようにする */
 const MARK={late:'!',saved:'!',sent:'…',working:'…',waiting:'●',done:'✓',fixed:'✓'};
 const chip=k=>{const m=MARK[k]?el('span','',MARK[k]):'';if(m)m.setAttribute('aria-hidden','true');return el('span','chip '+k,m,T.st[k])};
@@ -263,14 +288,14 @@ const docOf=path=>{const [c,i]=path.split('/');return ({todos,decisions})[c].fin
 /* 未送信のものをまとめて届ける。届いてから sent にする */
 async function deliver(path,node,msg,extra=[]){
   const l=[...unsent(path).filter(x=>!extra.some(e=>e[0]===x[0])),...extra];if(!l.length)return;
-  msg.textContent='送信中…';
+  msg.textContent=quiet(l)?'':'送信中…';
   const text=l.map(x=>x[1].text).join('\n\n')+`\n（ボードの ${path}）`,threadId=docOf(path).threadId;
   try{
     if(!cm)throw{code:'unavailable'};
     const first=async()=>cm.sendToClaude({anchor:await cm.anchorFor(node),text});let r;
     if(threadId)try{r=await cm.sendToClaude({threadId,text})}catch(e){if(e.code!=='not_found'&&e.code!=='reply_limit')throw e;r=await first()}
     else r=await first();
-    msg.textContent='Claudeに届きました。';
+    msg.textContent=quiet(l)?'':l.at(-1)[1].kind==='reopen'?'未完了に戻し、Claudeに届きました。':'Claudeに届きました。返答を待っています。';
     await Promise.all(l.map(x=>db.doc('inbox/'+x[0]).update({state:'sent'}).catch(()=>{})));
     inbox=inbox.map(x=>x[1].state==='saved'&&l.some(e=>e[0]===x[0])?[x[0],{...x[1],state:'sent'}]:x);
     if(r.threadId!==threadId)await db.doc(path).update({threadId:r.threadId}).catch(()=>{});
@@ -296,9 +321,21 @@ async function send(path,kind,text,data,node,msg,saved){
   }catch(e){msg.textContent='保存できませんでした。もう一度押してください。'}
   busy.delete(path);sending.delete(path);paintTodos();
 }
-const resend=(path,r)=>{const l=stuck(path);if(!l.length)return '';
-  const b=btn('もう一度送る',async()=>{if(busy.has(path))return;busy.add(path);b.disabled=true;await deliver(path,r.li,r.msg);b.disabled=false;busy.delete(path)});
-  return el('div','copy',el('div','ans',el('b','','まだ届いていない内容'),l.map(x=>x[1].text).join('\n')),b)};
+const resend=(path,r,only)=>{const l=stuck(path);if(!l.length)return '';
+  const b=btn('もう一度送る',async()=>{if(busy.has(path))return;busy.add(path);sending.add(path);paintTodos();await deliver(path,r.li,r.msg);busy.delete(path);sending.delete(path);paintTodos()});
+  return only?b:el('div','copy',el('div','ans',el('b','','まだ届いていない内容'),l.map(x=>x[1].text).join('\n')),b)};
+
+/* 押したあとの表示。did＝したこと、again＝取り消す・決め直す、ok＝返答の確認。高さは、押す前のボタンと同じだけ取る */
+const afterward=(path,r,ph,did,id,again,ok)=>{
+  if(ph==='sending')r.msg.textContent='';
+  const done=el('span','did',el('span','','✓'),did);done.firstChild.setAttribute('aria-hidden','true');done.id=id;done.tabIndex=-1;
+  const alone=ph==='saved'&&quiet(stuck(path)),nx=ok||(alone?resend(path,r,true):['sending','saved'].includes(ph)||!nextPath()?'':btn('次のやることへ ↓',toNext));if(nx)nx.classList.add('nx');
+  r.step.replaceChildren(...(T.step[ph]||[]).map(x=>el('span',{'✓':'ok1','…':'on','!':'ng'}[x[0]]||'',x)));
+  const box=el('div','fb',el('div','',done,again,nx),ph==='local'?'':r.step);if(r.tall)box.style.minHeight=r.tall+'px';
+  return [alone?'':resend(path,r),box];
+};
+/* 押す前のボタンと、その下の1行の高さを控える */
+const tall=(r,b)=>{r.tall=r.msg.getBoundingClientRect().bottom-b.parentElement.getBoundingClientRect().top};
 
 /* 描き直しても、入力中の位置を守る。変換中は描き直さず、終わってから描く */
 let composing=false;
@@ -312,10 +349,12 @@ function steady(f){
 /* 開閉する1行。中身は内容が変わったときだけ描き直し、入力中の文字を守る */
 const rows={};
 function row(key,sig,head,fill){
-  const r=rows[key]||(rows[key]={li:el('li','row'),det:el('details'),sum:el('summary'),body:el('div','in'),msg:el('p','sub'),key:''});
-  if(!r.det.isConnected&&!r.li.firstChild){r.det.append(r.sum,r.body);r.li.append(r.det);r.msg.setAttribute('role','status')}
+  const r=rows[key]||(rows[key]={li:el('li','row'),det:el('details'),sum:el('summary'),body:el('div','in'),msg:el('p','sub'),step:el('p','steps'),key:''});
+  if(!r.det.isConnected&&!r.li.firstChild){r.det.append(r.sum,r.body);r.li.append(r.det);r.msg.setAttribute('role','status');r.step.setAttribute('role','status')}
   r.sum.replaceChildren(...head);
   if(r.key!==sig){
+    /* 返答や反映が来たら、「届きました」などの前の知らせは消す */
+    if(r.key&&!sending.has(key)&&!mine(key).length)r.msg.textContent='';
     r.key=sig;const l=fill(r).filter(x=>x!=='');r.body.replaceChildren(...l,...l.includes(r.msg)?[]:[r.msg]);
   }
   return r;
@@ -328,23 +367,24 @@ const place=(box,nodes)=>{nodes.forEach((n,i)=>{if(box.children[i]!==n)box.inser
 /* やること。種類の札は「何をする用事か」を表す。判断だけ色を付けて目立たせる */
 const KINDS=['連絡','作業','確認'];
 function todoRow([id,d]){
-  const path='todos/'+id,gone=settled([id,d,0,path]);
+  const path='todos/'+id,gone=settled([id,d,0,path]),ph=gone?'':phase(path,d);
   const asked=stateOf(path,d)==='working'||mine(path).some(x=>x[1].kind==='request');
-  return row(path,JSON.stringify([d.title,d.how,d.copies,d.checks,d.warn,d.link,d.linkLabel,d.asks,d.verify,d.done,d.reply,d.replyLink,d.status==='waiting',asked,gone,stuck(path).map(x=>x[0])]),
+  return row(path,JSON.stringify([d.title,d.how,d.copies,d.checks,d.warn,d.link,d.linkLabel,d.asks,d.verify,d.done,d.reply,d.replyLink,d.status==='waiting',asked,gone,ph,!!nextPath(),stuck(path).map(x=>x[0])]),
     [el('span','',KINDS.includes(d.kind)?el('b','kind plain',d.kind):'',d.title),side(path,d,d.done?'done':'','open',gone?'':d.who,gone)],
     r=>{
       const q=field('q-'+id,'Claudeに聞く、結果を伝える'),ask=btn('送る',()=>{const v=q.value.trim();if(!v){q.focus();return}
         send(path,'ask',`【質問・報告】「${d.title}」\n${v}`,null,r.li,r.msg,()=>clear(q,v))});
       const show=()=>{ask.hidden=!q.value.trim()};show();q.addEventListener('input',show);q.addEventListener('sync',show);
-      const fin=btn(d.done?'未完了に戻す':'できた',()=>{const v=q.value.trim(),done=!d.done;
+      const fin=btn(ph?'取り消す':d.done?'未完了に戻す':'できた',()=>{if(!ph)tall(r,fin);const v=q.value.trim(),done=!d.done;
         send(path,done?'done':'reopen',done?`【できた】「${d.title}」${v?'\n'+v:''}${d.verify?'\n実物を見て確かめてください。':''}`:`【未完了に戻した】「${d.title}」${v?'\n'+v:''}`,
-          {done,doneAt:done?new Date().toISOString():'',status:'open'},r.li,r.msg,()=>{if(v)clear(q,v)})},d.done?'fin':'main fin');fin.id='f-'+id;
+          {done,doneAt:done?new Date().toISOString():'',status:'open'},r.li,r.msg,()=>{if(v)clear(q,v)})},ph?'txt':d.done?'fin':'main fin');fin.id=(ph?'u-':'f-')+id;
       const jobs=gone||PREVIEW?[]:arr(d.asks).map(a=>{const b=btn(a.label,()=>{b.disabled=true;send(path,'request',`【依頼】「${d.title}」\n${a.text}`,null,r.li,r.msg)});b.disabled=asked||!!d.done;return b});
       const ok=d.done&&d.status==='waiting'?btn('確認しました',()=>db.doc(path).update({status:'done'}).catch(()=>{r.msg.textContent='保存できませんでした。もう一度押してください。'}),'main'):'';
-      return [d.warn&&!gone?el('p','warn',d.warn):'',resend(path,r),answer(d),arr(d.how).length?el('ol','',...arr(d.how).map(x=>el('li','',x))):'',
+      const [send2,box]=ph?afterward(path,r,ph,T.st.done,'f-'+id,fin,ok):[resend(path,r),el('div','btns',ok,fin,...jobs)];
+      return [d.warn&&!gone?el('p','warn',d.warn):'',send2,answer(d),arr(d.how).length?el('ol','',...arr(d.how).map(x=>el('li','',x))):'',
         d.link?link(d.link,d.linkLabel):'',...arr(d.copies).map(copy),
         arr(d.checks).length?el('div','',el('b','','終わる前に確かめる'),el('ul','',...arr(d.checks).map(x=>el('li','',x)))):'',
-        el('div','btns',ok,fin,...jobs),r.msg,PREVIEW?'':q,PREVIEW?'':ask];
+        box,r.msg,PREVIEW?'':q,PREVIEW?'':ask];
     });
 }
 const groups=T.p.map((t,i)=>{const n=el('div','p p'+i,el('h3','',el('b','','P'+i),t),el('ul'));return n});
@@ -360,11 +400,15 @@ const here=new Set();
 const settled=t=>over(t)&&!here.has(t[3])&&!LIVE.includes(stateOf(t[3],t[1]));
 /* 判断もやることの1つとして同じ列に並べる。[id, 中身, 段, パス] */
 const over=([,d,,path])=>path[0]==='t'?!!d.done:decided(d)||mine(path).some(x=>x[1].kind==='decide');
+/* 次に手を付ける行。急ぐ順の先頭 */
+const everything=()=>[...todos.map(([i,d])=>[i,d,level(d),'todos/'+i]),...decisions.map(([i,d])=>[i,d,level(d),'decisions/'+i])];
+const nextPath=()=>everything().filter(t=>!over(t)).sort((a,b)=>a[2]-b[2]||(a[1].order||0)-(b[1].order||0))[0]?.[3];
+const toNext=()=>{const n=rows[nextPath()];if(n){n.det.open=true;go(n.li);n.sum.focus({preventScroll:true})}};
 const paint=t=>(t[3][0]==='t'?todoRow(t):decisionRow(t)).li;
 const loaded=new Set();
 function paintTodos(){
   if(composing)return;
-  const all=[...todos.map(([i,d])=>[i,d,level(d),'todos/'+i]),...decisions.map(([i,d])=>[i,d,level(d),'decisions/'+i])];
+  const all=everything();
   const live=all.filter(t=>!settled(t)).sort((a,b)=>a[2]-b[2]||(a[1].order||0)-(b[1].order||0)),open=live.filter(t=>!over(t));
   const at=t=>String(t[1].doneAt||t[1].decidedAt||''),fin=all.filter(settled).sort((a,b)=>at(b).localeCompare(at(a)));
   steady(()=>{
@@ -380,23 +424,26 @@ function paintTodos(){
 /* 判断と、まだ分からないこと */
 const decided=d=>d.status==='done'||d.status==='waiting'&&!!d.choice;
 function decisionRow([id,d]){
-  const path='decisions/'+id,gone=settled([id,d,0,path]),fixed=decided(d),opts=arr(d.options),pick=opts.find(o=>o.id===d.choice);
-  return row(path,JSON.stringify([d.title,d.body,d.axis,d.why,d.options,d.choice,d.note,d.reply,d.replyLink,d.status==='waiting',fixed,gone,stuck(path).map(x=>x[0])]),
-    [el('span','',el('b','kind','判断'),d.title),side(path,d,fixed?'fixed':'','pick',fixed?pick?.label:'',gone)],
+  const path='decisions/'+id,gone=settled([id,d,0,path]),fixed=decided(d),ph=gone?'':phase(path,d),opts=arr(d.options),pick=opts.find(o=>o.id===d.choice);
+  return row(path,JSON.stringify([d.title,d.body,d.axis,d.why,d.options,d.choice,d.note,d.reply,d.replyLink,d.status==='waiting',fixed,gone,ph,!!nextPath(),stuck(path).map(x=>x[0])]),
+    [el('span','',el('b','kind','判断'),d.title),side(path,d,fixed||ph?'fixed':'','pick',fixed?pick?.label:'',gone)],
     r=>{
       const cur=chosen(id,d),note=field('n-'+id,'補足や条件（任意）');note.value=(fresh(note.id,d)||{v:d.note||''}).v;
       const box=el('fieldset','opts',...opts.map(o=>{const i=el('input');i.type='radio';i.name='c-'+id;i.id='c-'+id+'-'+o.id;i.checked=o.id===cur;i.addEventListener('change',()=>keep('c-'+id,o.id));
         return el('label','opt',i,el('span','',el('b','',o.label+(o.rec?'（おすすめ）':'')),el('span','',o.text||'')))}));
       box.setAttribute('aria-label',d.title);
-      const go=btn(fixed?'決め直す':'これで決める',()=>{
+      const go=btn(fixed||ph?'決め直す':'これで決める',()=>{
         const c=box.querySelector(':checked')?.id.slice(('c-'+id+'-').length),o=opts.find(x=>x.id===c);
         if(!o){r.msg.textContent='選択肢を1つ選んでください。';return}
         const n=note.value.trim(),now=new Date();
-        send(path,'decide',`【判断】${d.title}\n選択：${o.label}${n?'\n補足：'+n:''}`,{choice:c,note:n,decidedAt:now.toISOString(),status:'open'},r.li,r.msg,()=>{keep('c-'+id,'',+now);keep(note.id,'',+now)})},fixed?'fin':'main fin');go.id='g-'+id;
+        if(ph&&c===d.choice&&n===(d.note||'')){r.msg.textContent='選び直すか、補足を書き換えてから押してください。';return}
+        if(!ph)tall(r,go);
+        send(path,'decide',`【判断】${d.title}\n選択：${o.label}${n?'\n補足：'+n:''}`,{choice:c,note:n,decidedAt:now.toISOString(),status:'open'},r.li,r.msg,()=>{keep('c-'+id,'',+now);keep(note.id,'',+now)})},ph?'txt':fixed?'fin':'main fin');go.id=(ph?'u-':'g-')+id;
       const ok=d.status==='waiting'?btn('確認しました',()=>db.doc(path).update({status:fixed?'done':'open'}).catch(()=>{r.msg.textContent='保存できませんでした。もう一度押してください。'}),'main'):'';
       const axis=arr(d.axis),judge=gone?'':el('div','judge',el('b','','あなたが決めることです'),d.body?el('p','',d.body):'',
         axis.length?el('p','ax','選ぶときの軸'):'',axis.length?el('ul','',...axis.map(x=>el('li','',x))):'');
-      return [resend(path,r),answer(d),judge,box,d.why?el('p','sub','おすすめの理由：'+d.why):'',note,el('div','btns',ok,go),r.msg];
+      const [send2,box2]=ph?afterward(path,r,ph,T.did,'g-'+id,go,ok):[resend(path,r),el('div','btns',ok,go)];
+      return [send2,answer(d),judge,box,d.why?el('p','sub','おすすめの理由：'+d.why):'',note,box2,r.msg];
     });
 }
 function paintUnknowns(){
@@ -445,7 +492,7 @@ function handoff(){
   const sec=(t,l)=>{if(l.length)w('','## '+t,'',...l)},url=(u,t)=>u?`[${t||'開く'}](${u})`:'';
   const item=x=>`- **${x.k}**：${[in1(said(x)),...refs(x).map(l=>url(l.link,l.label))].filter(Boolean).join(' ')}`;
   const quote=v=>{const f='`'.repeat(Math.max(3,...(String(v).match(/`+/g)||[]).map(s=>s.length+1)));return [f+'text',v,f]};
-  const all=[...todos.map(([i,d])=>[i,d,level(d),'todos/'+i]),...decisions.map(([i,d])=>[i,d,level(d),'decisions/'+i])];
+  const all=everything();
   const rest=all.filter(t=>!over(t)).sort((a,c)=>a[2]-c[2]||(a[1].order||0)-(c[1].order||0)),fin=all.filter(over);
   const now=new Date(),z=n=>String(n).padStart(2,'0');
   w(`# 引き継ぎ資料：${b.name||''}`,'',`作成日：${now.getFullYear()}/${mdw(today())} ${z(now.getHours())}:${z(now.getMinutes())}`,'','## このファイルを読むAIへ','',
