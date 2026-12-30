@@ -6,7 +6,7 @@
 <title>すぐやる</title>
 <meta name="claude:search" content="1つの案件を終わりまで進めるためのボード「すぐやる」。やること（今日・数日以内・数週間以内）と判断、概要、段取り、作業記録を1枚で見る。ボタンを押すとClaudeに届き、Claudeの作業結果がページに反映される。タスク管理、進行管理、TODOボード。">
 <style>
-/* 見た目の決まり。傾きはロゴと同じ19度で、段の札・主ボタン・見出しの線・段取りの棒だけに使う。赤はロゴ、見出しの線、急ぎの印だけに使う */
+/* 見た目の決まり。傾きはロゴと同じ19度で、段の札・主ボタン・見出しの線・段取りの棒だけに使う。赤はロゴ、見出しの線、節目の印、急ぎの印だけに使う */
 :root{--tilt:skewX(-19deg);--band:#175e7a}
 :root{color-scheme:light!important;--bg:#fff;--ink:#15262e;--sub:#50626b;--line:#d3dde1;--soft:#f0f5f7;--head:#e6f0f4;--fin:#d9efe0;--fin-ink:#22633f;--fin-line:#7dbb95;--acc:#175e7a;--on:#fff;--bad:#b3311e;--bar:56px}
 /* 表示元のページの設定に左右されないよう、色は data-look だけで決める */
@@ -172,7 +172,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .tg::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .past[open] .tg::after{margin-top:3px;transform:rotate(-135deg)}
 .t s{position:absolute;top:0;bottom:0;width:0;border-left:2px dotted var(--sub)}
-.t .ms{width:8px;height:26px;min-width:0;margin:-13px 0 0 -3px;border-radius:2px;background:var(--ink)}
+.t .ms{width:8px;height:26px;min-width:0;margin:-13px 0 0 -3px;border-radius:2px;background:#c9302c}
 .t .ms.fin{background:var(--fin);border:1px solid var(--fin-line)}
 .t b{position:absolute;top:50%;margin:0 17px;transform:translateY(-50%);background:var(--bg);padding:0 4px;font-size:14px;line-height:1.4;white-space:nowrap}
 .stone p{font-weight:700}.stone small{font-weight:400}
