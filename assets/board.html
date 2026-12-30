@@ -55,7 +55,7 @@ h1 small::before{content:"";position:absolute;left:-20px;top:50%;height:24px;mar
 #headline,.row>details>summary>span:first-child,.kv dd,.log li{text-wrap:pretty}
 h2{font-size:19px;line-height:1.5;margin:0 0 16px}
 main section{margin-top:52px}
-main #s-todo{margin-top:20px}
+main :is(#s-back,#s-todo){margin-top:20px}
 main h2{display:flex;align-items:center;gap:12px;font-size:22px}
 main h2::before{content:"";flex:none;width:6px;height:24px;margin-left:4px;border-radius:1px;background:#c9302c;transform:var(--tilt)}
 h3{font-size:14px;color:var(--sub);margin:22px 0 4px}
@@ -147,6 +147,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .more>summary::-webkit-details-marker{display:none}
 .log li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:5px 0;font-size:15px}
 .log time{color:var(--sub)}
+.log .why{display:block;color:var(--sub);font-size:14px}
 @media(max-width:620px){#hand .wide{display:none}#hand{padding:3px 9px}nav a{margin-right:16px}.row>details>summary{grid-template-columns:24px minmax(0,1fr)}.in{padding-left:0}.row>details>summary small{grid-column:2;justify-content:flex-start;flex-direction:row-reverse;justify-content:flex-end}h1{font-size:18px;gap:8px}h1 b svg{height:26px}h1 small{margin-left:17px}h1 small::before{left:-13px}#name{font-size:16px}#headline{font-size:16px}main h2{font-size:20px}.chip:is(.open,.pick,.wait,.unsure,.guess){min-width:0;padding-inline:0}.kv>div,.g{grid-template-columns:minmax(0,1fr)}.g .t{height:26px}.g p{padding-bottom:0}}
 /* スマホの概要は、短い項目を見出しと横に並べて高さを抑える。備考だけは幅いっぱいに使う */
 @media(max-width:620px){#about>div{grid-template-columns:112px minmax(0,1fr);gap:0 10px}#about dt{font-size:14px;word-break:keep-all}#about>.wide{grid-template-columns:minmax(0,1fr)}}
@@ -212,6 +213,28 @@ main section *{scroll-margin-top:var(--hd)}
 .t .ms.fin{background:var(--fin);border:1px solid var(--fin-line)}
 .t b{position:absolute;top:50%;margin:0 17px;transform:translateY(-50%);background:var(--bg);padding:0 4px;font-size:14px;line-height:1.4;white-space:nowrap}
 .stone p{font-weight:700}.stone small{font-weight:400}
+/* 開いてすぐ思い出すための所。前に開いてからの動き、いまの位置、残りの数 */
+.ago{margin:0}
+.moves{list-style:none;margin:8px 0 0;padding:0}
+.moves>li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;border-top:1px solid var(--line);line-height:1.6}
+.moves time{padding:9px 0;color:var(--sub)}
+.moves b{display:block;padding:9px 0;text-wrap:pretty}
+.moves summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;list-style:none}
+.moves summary::-webkit-details-marker{display:none}
+.moves summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 5px 0 0;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.moves details[open]>summary::after{margin-top:4px;transform:rotate(-135deg)}
+.moves details p{margin:-4px 0 12px;color:var(--sub);font-size:15px}
+#backMore{padding:8px 0;border-top:1px solid var(--line);font-size:14px;color:var(--sub)}
+#now{margin-top:22px}
+.way5{list-style:none;margin:0;padding:0;display:flex;gap:4px}
+.way5 li{flex:1 1 0;min-width:0;font-size:13px;line-height:1.45;text-align:center;color:var(--sub)}
+.way5 li::before{content:"";display:block;height:12px;margin:0 3px 7px;transform:var(--tilt);border:2px solid var(--line)}
+.way5 .past5::before{background:var(--sub);border-color:var(--sub)}
+.way5 .now5::before{background:var(--band);border-color:var(--band)}
+:root[data-look=dark] .way5 .now5::before{background:var(--acc);border-color:var(--acc)}
+.way5 .now5{color:var(--ink);font-weight:700}
+.way5 small{display:block;font-size:13px;font-weight:400}.way5 small.late{color:var(--bad)}
+#rest{margin:14px 0 0;padding:9px 14px;background:var(--soft);font-size:15px}
 /* 段取りの行。左は名前、担当、備考。日付は棒の上、祝日は縦の薄い帯 */
 .g+.g .t{min-height:52px}
 .g+.g .t i:not(.ms){top:calc(50% + 2px);margin:0}
@@ -236,6 +259,8 @@ main section *{scroll-margin-top:var(--hd)}
 </header>
 <main>
   <p class="off" id="off" role="status" hidden></p>
+  <section id="s-back" hidden><h2>前回からの動き</h2><p class="sub ago" id="ago"></p><ul class="moves" id="moves"></ul><p class="sub" id="backMore" hidden></p></section>
+  <div id="now" hidden><ol class="way5" id="way" aria-label="いまの位置"></ol><p id="rest"></p></div>
   <section id="s-todo"><div class="hd"><h2>やること</h2><button type="button" class="txt" id="shut" disabled>すべて閉じる</button></div><p class="sub" id="none" hidden></p><div id="todos"></div><div id="waits" class="p pw"></div><div id="unknowns" class="p pw"></div><div id="past"></div></section>
   <section id="s-about"><h2>概要</h2><dl class="kv" id="about"></dl></section>
   <section id="s-plan"><h2>段取り</h2><div id="plan"></div></section>
@@ -623,7 +648,7 @@ function paintTodos(){
     place(waitBox.lastChild,waiting().filter(t=>!settled(t)).map(paint));place($('waits'),waitBox.lastChild.firstChild?[waitBox]:oldWaits());
     place($('todos'),groups);place($('past'),[doneBox]);
   });
-  paintUnknowns();shutState();
+  paintUnknowns();shutState();paintNow();
   const c=open[0];$('none').hidden=!!c;$('none').textContent=all.length?'いまやることはありません。返事や次の動きを待っています。':'まだ登録がありません。';
   /* やることと判断の両方がそろったら、先頭を1度だけ開く。あとで勝手に開け閉めしない */
   if(loaded.size===2&&c&&!opened){rows[c[3]].det.open=true;opened=c[3]}
@@ -713,7 +738,7 @@ function unknownRow([id,d]){
 function paintUnknowns(){
   if(composing)return;
   const u=unknowns.filter(([,d])=>!d.resolved||d.status==='waiting');
-  steady(()=>{place(unList,u.map(x=>unknownRow(x).li));place($('unknowns'),u.length?[UN,unList]:[])});
+  steady(()=>{place(unList,u.map(x=>unknownRow(x).li));place($('unknowns'),u.length?[UN,unList]:[])});paintNow();
 }
 
 /* いまの状況・待っている返事・概要・追加の節 */
@@ -746,6 +771,45 @@ function paintBoard(){
   paintTodos();
   $('extras').replaceChildren(...arr(b.extras).map((x,i)=>{const d=el('dl','kv');kv(d,x.rows);const s=el('section','',el('h2','',x.t),x.lead?el('p','sub',x.lead):'',d);s.id='s-x'+i;return s}));
   nav();
+}
+
+/* 前に開いてからの動き。作業記録のうち、前に開いたときより後に足されたものを出す。
+   見ている間は「どこまで見たか」（at と n）を進め、3時間あけて開いたら、そこを新しい区切り（from）にする */
+const GAP=3*36e5,SHOW=5;
+let trip=null,tripAt=0,tripReady=false,logsReady=false,movesKey='';
+function visit(){
+  if(!tripReady||!logsReady||document.hidden)return;
+  const at=Date.now(),n=logs.length,back=trip&&at-trip.at>=GAP,from=back?{at:trip.at,n:trip.n}:trip?.from,save=!trip||back||n!==trip.n||at-tripAt>=6e5;
+  trip={at,n,...(from?{from}:{})};
+  if(save){tripAt=at;db.doc('prefs/visit').set(trip).catch(()=>{tripAt=0})}
+  paintBack();
+}
+function paintBack(){
+  const f=trip?.from,l=f?logs.slice(f.n).reverse():[],k=JSON.stringify([f,l,today()]);if(k===movesKey)return;movesKey=k;
+  $('s-back').hidden=!l.length;
+  if(l.length){
+    const d=new Date(f.at),n=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5,ago=today()-n;
+    $('ago').textContent=`前に開いたのは${ago>0?mdw(n)+`（${ago}日前）`:`今日の${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`}`.replace('）（','、');
+    const first=l.findIndex(x=>x.why);
+    $('moves').replaceChildren(...l.slice(0,SHOW).map((x,i)=>{const w=x.why?el('details','',el('summary','',el('b','',x.text)),el('p','',x.why)):el('b','',x.text);if(i===first)w.open=true;return el('li','',el('time','',x.at),w)}));
+    $('backMore').hidden=l.length<=SHOW;$('backMore').textContent=`ほかに${l.length-SHOW}件あります。「作業記録」で見られます。`;
+  }
+  nav();
+}
+/* いまの位置と、残りの数。段取りから、済んだものを先に並べ、いまの前後を5つまで選ぶ。最後の予定はいつも入れる */
+function paintNow(){
+  const l0=plan.map(x=>x[1]).filter(x=>num(x.start)!=null),p=[...l0.filter(x=>x.done),...l0.filter(x=>!x.done)],end=x=>num(x.milestone?x.start:x.end||x.start),t=today();
+  const going=x=>!x.done&&num(x.start)<=t,c=p.some(going)?p.findIndex(going):p.findIndex(x=>!x.done),z=p.length-1;
+  const pick=(c<0?[z,z-1,z-2,z-3,z-4]:[c,z,c+1,c-1,c+2,c-2,c+3,c-3,c+4,c-4]).filter((i,k,l)=>i>=0&&i<=z&&l.indexOf(i)===k).slice(0,5).sort((a,b)=>a-b);
+  $('way').replaceChildren(...pick.map(i=>{
+    const x=p[i],on=i===c||going(x),e=end(x),left=e-t,s=num(x.start);
+    const w=x.done?'済み':left<0?md(e)+'を過ぎた':i===z&&left>0?`あと${left}日`:x.milestone||s===e?md(e):on?md(e)+'まで':md(s)+'から';
+    const li=el('li',x.done?'past5':on?'now5':'',x.name,el('small',!x.done&&left<0?'late':'',w));if(on)li.setAttribute('aria-current','step');return li}));
+  $('way').hidden=pick.length<2;
+  const all=everything().filter(x=>!over(x)),n=k=>all.filter(x=>x[3][0]===k).length;
+  const l=[['やること',n('t')],['決めること',n('d')],['返事待ち',waits.filter(x=>!x[1].done).length],['分からないこと',unknowns.filter(x=>!x[1].resolved).length]].filter(x=>x[1]);
+  $('rest').textContent='残り：'+l.map(x=>x[0]+x[1]+'件').join('、');$('rest').hidden=!l.length;
+  $('now').hidden=$('way').hidden&&!l.length;
 }
 
 /* 日本の祝日。決まりは scripts/days.py と同じにする（試験で見比べる） */
@@ -831,7 +895,7 @@ function handoff(){
   sec('受け取った返事',waits.filter(x=>x[1].done).map(([,x])=>`- ${x.who}：${in1(x.what)}${x.reply?'：'+in1(x.reply):''}`));
   sec('まだClaudeが反映していない報告',inbox.filter(x=>x[1].state!=='done').map(([,x])=>'- '+in1(x.text)));
   arr(b.extras).forEach(x=>sec(x.t,[...(x.lead?[x.lead,'']:[]),...arr(x.rows).map(item)]));
-  sec('作業記録',logs.map(x=>`- ${x.at}：${in1(x.text)}`));
+  sec('作業記録',logs.map(x=>`- ${x.at}：${in1(x.text)}${x.why?`（${in1(x.why)}）`:''}`));
   return o.join('\n')+'\n';
 }
 let handTimer;
@@ -908,7 +972,7 @@ async function check(){
     'ブラウザで開き直してください。この開き方では、押した内容がClaudeに届きません。直らないときは、Claudeのチャットで「ボードを見て」と送ってください。押した内容は残っています。');
 }
 let day=today();
-const tick=()=>{if(document.hidden)return;if(cm)check();if(today()!==day){day=today();paintTodos();paintUnknowns();paintBoard();paintPlan()}};
+const tick=()=>{if(document.hidden)return;if(cm)check();visit();if(today()!==day){day=today();paintBack();paintTodos();paintUnknowns();paintBoard();paintPlan()}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){Object.keys(timers).forEach(saveDraft);if(here.size){here.clear();paintTodos()}}tick()});setInterval(tick,60000);
 
 (async()=>{
@@ -931,8 +995,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){Object.key
   db.collection('decisions').onSnapshot(s=>{decisions=list(s);loaded.add('d');paintTodos()},bad);
   db.collection('waits').onSnapshot(s=>{waits=list(s);paintTodos()},bad);
   db.collection('unknowns').onSnapshot(s=>{unknowns=list(s);paintUnknowns();shutState()},bad);
-  db.collection('plan').onSnapshot(s=>{plan=list(s);paintPlan()},bad);
-  db.doc('log/main').onSnapshot(s=>{logs=s.exists?s.data().items||[]:[];const l=logs.slice().reverse().map(x=>el('li','',el('time','',x.at),el('span','',x.text)));$('log').replaceChildren(...l.slice(0,5));$('logOld').replaceChildren(...l.slice(5));$('logMore').hidden=l.length<=5},bad);
+  db.collection('plan').onSnapshot(s=>{plan=list(s);paintPlan();paintNow()},bad);
+  /* 前にいつ開いたかを読めないうちは、動きを出さず、記録も書き換えない */
+  db.doc('prefs/visit').get().then(s=>{if(!s.exists&&s.metadata?.fromCache)return;trip=s.exists?s.data():null;tripReady=true;visit()}).catch(()=>{});
+  db.doc('log/main').onSnapshot(s=>{logs=s.exists?s.data().items||[]:[];logsReady=!s.metadata?.fromCache;visit();paintBack();const l=logs.slice().reverse().map(x=>el('li','',el('time','',x.at),el('span','',x.text,x.why?el('small','why',x.why):'')));$('log').replaceChildren(...l.slice(0,5));$('logOld').replaceChildren(...l.slice(5));$('logMore').hidden=l.length<=5},bad);
 })();
 }
 </script>

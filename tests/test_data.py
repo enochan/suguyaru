@@ -223,6 +223,18 @@ class RoundTrip(unittest.TestCase):
         self.assertNotIn("unknowns/ask-role", c.docs)
         self.assertIn("まだ反映していない0件", c.pull()[1])
 
+    def test_記録には理由も書ける(self):
+        c = self.c
+        c.pull()
+        code, out = c.patch(log=["電話した", {"text": "オンラインにした", "why": "日程を動かせないため"}])
+        self.assertEqual(code, 0, out)
+        c.write(out)
+        self.assertEqual(c["log/main"]["items"][-2:], [{"at": "1/12", "text": "電話した"}, {"at": "1/12", "text": "オンラインにした", "why": "日程を動かせないため"}])
+        for bad in ({"why": "x"}, {"text": "x", "at": "1/1"}, 3, ""):
+            c.pull()
+            with self.assertRaisesRegex(sync.Stop, "log は、文字か"):
+                c.patch(log=[bad])
+
     def test_返答を書けば_返答ありになる(self):
         self.c.press("1", "todos/t01", "ask", "【質問】")
         self.c.pull()

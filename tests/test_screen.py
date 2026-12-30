@@ -1,5 +1,5 @@
 """画面の試験。ChromeかEdgeでボードを開き、押した結果を見る。どちらもなければ飛ばす（場所は環境変数CHROMEでも渡せる）"""
-import base64, concurrent.futures, contextlib, copy, html, http.server, io, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, unittest, zipfile
+import base64, concurrent.futures, contextlib, copy, datetime, html, http.server, io, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, unittest, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -69,6 +69,8 @@ def edit(path, **k):
     return d
 
 
+# 見本の今日（1/12の9時）と、4日前に開いた時刻。端末の時刻で数える
+NOW, VISIT = (int(datetime.datetime(2027, 1, d, 9).timestamp() * 1000) for d in (12, 8))
 GUIDE = "(setTimeout(()=>window.G0=document.getElementById('guide').open,700)," + OK + ")"
 # 名前: (動かすこと, つながりのまね, 期待する結果, データ)
 CASES = {
@@ -131,7 +133,7 @@ CASES = {
                             edit("board/main", summary="背景", about=[{"k": "版", "v": "1.0"}, {"k": "完了の条件", "v": "公開する"}, {"k": "資料", "links": [{"label": "企画書", "link": "https://example.com/a"}]}, {"k": "資料", "links": [{"label": "手順書", "link": "https://example.com/b"}]}, {"k": "関連チャンネル", "links": [{"label": "#準備", "link": "https://example.com/c"}]}])),
     "やることと段の見出しが上に残り、次の段で入れ替わる": ("document.querySelectorAll('#s-todo details').forEach(d=>d.open=true);const top=document.querySelector('.top'),hd=document.querySelector('.hd'),o=[];for(const g of document.querySelectorAll('#todos .p')){if(g.hidden)continue;const h=g.firstChild;scrollTo({top:scrollY+g.getBoundingClientRect().bottom-400,behavior:'instant'});await W(100);const a=top.getBoundingClientRect().bottom,b=hd.getBoundingClientRect(),c=h.getBoundingClientRect(),x=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);o.push([h.firstChild.textContent,g.getBoundingClientRect().top<a,Math.abs(b.top-a)<=2,Math.abs(c.top-b.bottom)<=2,h.contains(x)])}return o",
                             OK, [["P0", True, True, True, True], ["P1", True, True, True, True], ["P2", True, True, True, True]], None),
-    "どの節の見出しも上に残り、次の節で入れ替わる": ("const pad=document.createElement('div');pad.style.height='1200px';document.querySelector('main').append(pad);const top=document.querySelector('.top'),o=[];for(const q of document.querySelectorAll('main section')){if(q.id==='s-todo')continue;const h=q.querySelector('h2');q.style.minHeight='500px';scrollTo({top:scrollY+q.getBoundingClientRect().top-60,behavior:'instant'});await W(100);const a=top.getBoundingClientRect().bottom,c=h.getBoundingClientRect(),x=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);o.push([h.textContent,q.getBoundingClientRect().top<a,Math.abs(c.top-a)<=2,x===h])}return o",
+    "どの節の見出しも上に残り、次の節で入れ替わる": ("const pad=document.createElement('div');pad.style.height='1200px';document.querySelector('main').append(pad);const top=document.querySelector('.top'),o=[];for(const q of document.querySelectorAll('main section')){if(q.id==='s-todo'||q.hidden)continue;const h=q.querySelector('h2');q.style.minHeight='500px';scrollTo({top:scrollY+q.getBoundingClientRect().top-60,behavior:'instant'});await W(100);const a=top.getBoundingClientRect().bottom,c=h.getBoundingClientRect(),x=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);o.push([h.textContent,q.getBoundingClientRect().top<a,Math.abs(c.top-a)<=2,x===h])}return o",
                             OK, [["概要", True, True, True], ["段取り", True, True, True], ["作業記録", True, True, True]], None),
     "すべて閉じると、見ていた行は見えるところに残る": ("const s=$i('shut'),o=[s.disabled];document.querySelectorAll('#s-todo details').forEach(d=>d.open=true);const r=R('申込フォームを作る');r.scrollIntoView({block:'start',behavior:'instant'});scrollBy({top:120,behavior:'instant'});await W(100);s.click();await W(200);const y=r.getBoundingClientRect(),h=r.closest('.p').firstChild.getBoundingClientRect();o.push(document.querySelectorAll('#s-todo details[open]').length,s.disabled,y.top>=h.bottom-2&&y.bottom<innerHeight);r.querySelector('summary').click();await W(100);return[...o,s.disabled]", OK, [False, 0, True, True, False], None),
     "不明は、閉じていても次にすることが見える": ("return $i('unknowns').querySelector('.nxt').textContent", OK, "次にすること：講師に、録画してよいか聞く", None),
@@ -147,6 +149,15 @@ CASES = {
                             [f"{d}{t}" for y in range(days.FIRST, days.LAST + 1) for d, t in sorted(days.holidays(y).items())], None),
     "段取りは日付が図、担当が札、備考がアイコン付き": ("const g=[...document.querySelectorAll('#plan .g')].find(x=>x.textContent.includes('会場の返事待ち')),m=g.querySelector('.memo');return{日付:g.querySelector('.t em').textContent,担当:g.querySelector('.who').textContent,備考:m.textContent,印:m.querySelector('svg').getAttribute('aria-label'),祝日:document.querySelector('.offs').textContent,帯:g.querySelectorAll('q').length}", OK,
                             {"日付": "1/6〜1/14", "担当": "会場", "備考": "電話でも聞く", "印": "備考", "祝日": "祝日：1/1 元日、1/11 成人の日、2/11 建国記念の日", "帯": 3}, edit("plan/p02", note="1/11（月）成人の日、電話でも聞く")),
+    "初めて開いたときは、前回からの動きを出さない": ("return[$i('s-back').hidden,G('prefs/visit').n,$i('now').hidden]", OK, [True, 2, False], None),
+    "あけて開くと、前に開いてからの動きと理由が出る": ("const m=$i('moves');return{隠れている:$i('s-back').hidden,前:$i('ago').textContent,動き:[...m.children].map(x=>x.querySelector('b').textContent),理由:m.querySelector('details').open&&m.querySelector('details p').textContent.startsWith('1/14（木）まで'),区切り:G('prefs/visit').from.n,見た:G('prefs/visit').n}",
+                            OK, {"隠れている": False, "前": "前に開いたのは1/8（金、4日前）", "動き": ["会場の返事が来ていないことを確かめた"], "理由": True, "区切り": 1, "見た": 2}, edit("prefs/visit", at=VISIT, n=1)),
+    "開き直しても動きは残り、見ている間に増えた分も足される": ("const a=$i('moves').children.length,db=await claude.use('db');await db.doc('log/main').update({items:[...G('log/main').items,...'あいうえお'].map(x=>x.text?x:{at:'1/12',text:x})});await W(100);return[a,$i('moves').children.length,$i('backMore').textContent,G('prefs/visit').from.n,G('prefs/visit').n]",
+                            OK, [1, 5, "ほかに1件あります。「作業記録」で見られます。", 1, 7], edit("prefs/visit", at=NOW - 60000, n=2, **{"from": {"at": VISIT, "n": 1}})),
+    "動きがなければ、前回からの動きを出さない": ("return[$i('s-back').hidden,[...$i('nav').children].map(x=>x.textContent)]", OK, [True, ["やること", "概要", "段取り", "作業記録"]], edit("prefs/visit", at=VISIT, n=2)),
+    "いまの位置と残りの数": ("const o=[...$i('way').children].map(x=>[x.firstChild.textContent,x.lastChild.textContent,x.className]);OPEN(R('会場に電話'));B(R('会場に電話'),'できた').click();const a=$i('rest').textContent;await W(500);return{o,a,後:$i('rest').textContent}", OK,
+                            {"o": [["企画", "済み", "past5"], ["会場の返事待ち", "1/14まで", "now5"], ["案内を出す", "1/20", ""], ["案内と申込の受付", "1/20から", ""], ["開催", "あと39日", ""]],
+                             "a": "残り：やること4件、決めること1件、返事待ち1件、分からないこと1件", "後": "残り：やること3件、決めること1件、返事待ち1件、分からないこと1件"}, None),
     "文字が極太にならない": ("return[...document.body.querySelectorAll('*')].filter(e=>getComputedStyle(e).fontWeight>700).map(e=>e.className||e.tagName)", OK, [], None),
     "返事が来たら、貼り付けて押すと届く": ("const r=OPEN(R('仮予約の可否')),b=B(r,'返事が来た'),案内=r.textContent.includes('届いた返事を下の欄に貼り付ける')&&r.textContent.includes('そのあと：取れたら');b.click();await W(200);const 空=[IN().length,r.textContent.includes('先に、届いた返事を'),document.activeElement.id];TY($i('q-w01'),'14時から使えます');b.click();await W(700);const 段階=STEP(r),印=r.querySelector('.did').textContent,札=TAG(r);const db=await DONE();await db.doc('waits/w01').update({status:'waiting',reply:'次は案内を仕上げます。'});await W(100);const 残る=!r.closest('#past');B(r,'確認しました').click();await W(100);Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));await W(200);return{案内,空,本文:SENT[0].includes('14時から使えます'),種類:IN()[0].kind,done:G('waits/w01').done,段階,印,札:札.includes('受け取った'),残る,後:!!r.closest('#past'),見出し:$i('waits').textContent}",
                             OK, {"案内": True, "空": [0, True, "q-w01"], "本文": True, "種類": "answer", "done": True, "段階": "✓ 保存✓ Claudeに届いた… 反映待ち", "印": "✓受け取った", "札": True, "残る": True, "後": True, "見出し": ""}, None),
@@ -218,7 +229,6 @@ class Screen(unittest.TestCase):
                 with self.subTest(name):
                     got = jobs[name].result()
                     if want == "level":
-                        import datetime, rules
                         lv = [rules.level(d, datetime.date(2027, 1, 12)) for p, d in SAMPLE.items() if p.startswith(("todos/", "decisions/")) and not rules.finished(p, d)]
                         want = [lv.count(i) for i in range(3)]
                     if isinstance(want, dict) and isinstance(got, dict):

@@ -22,7 +22,7 @@ LIST = {
     "todos": {"how": str, "checks": str, "copies": ("k v", ""), "asks": ("label text", "")},
     "decisions": {"options": ("id label", "text rec"), "axis": str},
     "unknowns": {"copies": ("k v", "")},
-    "log/main": {"items": ("at text", "")},
+    "log/main": {"items": ("at text", "why")},
 }
 # 概要の固定の項目。board.html の ABOUT と同じにする（試験で見比べる）。これ以外の k は画面で「備考」にまとまる
 ABOUT = ("目的", "完了条件", "期限", "成果物", "関連資料URL", "関連Slackチャンネル", "関連GitHubリポ")

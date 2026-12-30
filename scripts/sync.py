@@ -408,8 +408,11 @@ def apply(folder, today):
     if not isinstance(patch, dict) or set(patch) - {"set", "log", "seen"}:
         raise Stop("patch.json に使えるのは set・log・seen だけ")
     sets, log, seen = patch.get("set", {}), patch.get("log", []), patch.get("seen", [])
-    if not isinstance(sets, dict) or any(not isinstance(x, list) or not all(isinstance(s, str) and s for s in x) for x in (log, seen)):
-        raise Stop("patch.json は set を { }、log と seen を文字の [ ] にする")
+    if not isinstance(sets, dict) or not isinstance(log, list) or not isinstance(seen, list) or not all(isinstance(s, str) and s for s in seen):
+        raise Stop("patch.json は set を { }、log と seen を [ ] にする（seen の中身は文字）")
+    log = [{"text": x} if isinstance(x, str) else x for x in log]
+    if any(not isinstance(x, dict) or set(x) - {"text", "why"} or not x.get("text") or not all(isinstance(v, str) for v in x.values()) for x in log):
+        raise Stop("patch.json の log は、文字か {\"text\": \"…\", \"why\": \"…\"} で書く")
     strange = [i for i in seen if f"inbox/{i}" not in docs_]
     if strange:
         raise Stop(f"seen にない番号がある：{'、'.join(strange)}")
@@ -461,7 +464,7 @@ def apply(folder, today):
     if changed:
         diff.setdefault("board/main", {})["updated"] = today.isoformat()
     if log:
-        diff["log/main"] = {"items": (before.get("log/main", {}).get("items") or []) + [{"at": f"{today.month}/{today.day}", "text": t} for t in log]}
+        diff["log/main"] = {"items": (before.get("log/main", {}).get("items") or []) + [{"at": f"{today.month}/{today.day}", **x} for x in log]}
     if old_form(state):
         # 古い画面から待っている返事が消えないよう、前の形のまま書く
         mine = {p: {**after.get(p, {}), **diff.pop(p, {})} for p in dict.fromkeys([*after, *diff]) if p.startswith("waits/")}
