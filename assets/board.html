@@ -77,12 +77,11 @@ summary{cursor:pointer}
 .late,.row>details>summary .late{color:var(--bad)}
 .in{display:grid;gap:14px;padding:4px 0 22px 36px;justify-items:start}
 .in>*{max-width:100%}
-/* 押しても大きさと位置が変わらないように、幅と、結果を出す行を先に取っておく */
-.fin{min-width:150px}.in>[role=status]{min-height:1.9em;margin-top:-6px}
-.in>.fb+[role=status]:empty{display:none}
-/* 押したあとは、ボタンのあった場所に、したことと進み具合を出す */
+/* 知らせは「送る」の下に出し、ないときは場所を取らない。届かなかった理由だけは、進み具合のすぐ下に出す */
+.fin{min-width:150px}.in>[role=status]{order:1;margin-top:-6px}.in>[role=status]:empty{display:none}.in>.fb.ng+[role=status]{order:0}
+/* 進み具合は押す前から薄く出しておく。押したあとは、ボタンのあった場所にしたことを出す。大きさは変えない */
 .fb{width:100%}
-.fb>div{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:44px}
+.fb>div:not(.btns){display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:44px}
 .did{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:112px;min-height:36px;padding:0 14px;border-radius:7px;background:#2e7d4f;color:#fff;font-size:15px;font-weight:700}
 .fb .txt{color:var(--sub)}
 .fb .nx{margin-left:auto}.fb .nx.main{padding-inline:11px}.fb .nx:not(.main){padding:4px 0 4px 8px;border:0;font-size:14px}
@@ -218,8 +217,8 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 /* 文言。別の言語で使うときはここを書き換える */
 const T={p:['今日','数日以内','数週間以内'],st:{open:'未完了',pick:'未決定',late:'期限切れ',saved:'未送信',sent:'依頼中',working:'作業中',waiting:'返答あり',done:'できた',fixed:'決定'},
   did:'決めた',
-  /* 押したあとの進み具合。sending＝送っている途中、saved＝届かなかった、sent＝届いた、working＝作業中、done＝反映済み */
-  step:{sending:['✓ 保存','… Claudeに送信中','反映'],saved:['✓ 保存','! まだ届いていません','反映'],sent:['✓ 保存','✓ Claudeに届いた','… 反映待ち'],working:['✓ 保存','✓ Claudeに届いた','… 作業中'],done:['✓ 保存','✓ Claudeに届いた','✓ 反映した']}};
+  /* 進み具合。idle＝押す前、sending＝送っている途中、saved＝届かなかった、sent＝届いた、working＝作業中、done＝反映済み */
+  step:{idle:['○ 保存','○ Claudeに届く','○ 反映'],sending:['✓ 保存','… Claudeに送信中','○ 反映'],saved:['✓ 保存','! まだ届いていません','○ 反映'],sent:['✓ 保存','✓ Claudeに届いた','… 反映待ち'],working:['✓ 保存','✓ Claudeに届いた','… 作業中'],done:['✓ 保存','✓ Claudeに届いた','✓ 反映した']}};
 const LS='suguyaru-draft:'+location.pathname;
 const $=i=>document.getElementById(i);
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k.filter(x=>x!=null&&x!==''));return e};
@@ -310,7 +309,8 @@ async function deliver(path,node,msg,extra=[]){
 async function send(path,kind,text,data,node,msg,saved){
   if(busy.has(path))return;
   if(!db){msg.textContent='データにつながっていないため、保存できませんでした。';return}
-  busy.add(path);sending.add(path);if(data)here.add(path);msg.textContent='送信中…';
+  busy.add(path);sending.add(path);if(data)here.add(path);
+  const end=ENDS.includes(kind)&&!PREVIEW;msg.textContent=end?'':'送信中…';if(end)steps(rows[path],'sending');
   const at=new Date().toISOString(),id=at.replace(/\D/g,'')+Math.random().toString(36).slice(2,6),item={path,kind,text,at,state:'saved'};
   try{
     if(!PREVIEW)await db.doc('inbox/'+id).set(item);
@@ -318,24 +318,27 @@ async function send(path,kind,text,data,node,msg,saved){
     saved?.();
     if(PREVIEW)msg.textContent='この画面にだけ残りました。Claudeにはチャットで伝えてください。';
     else await deliver(path,node,msg,[[id,item]]);
-  }catch(e){msg.textContent='保存できませんでした。もう一度押してください。'}
+  }catch(e){msg.textContent='保存できませんでした。もう一度押してください。';if(end)steps(rows[path],phase(path,docOf(path))||'idle')}
   busy.delete(path);sending.delete(path);paintTodos();
 }
 const resend=(path,r,only)=>{const l=stuck(path);if(!l.length)return '';
   const b=btn('もう一度送る',async()=>{if(busy.has(path))return;busy.add(path);sending.add(path);paintTodos();await deliver(path,r.li,r.msg);busy.delete(path);sending.delete(path);paintTodos()});
   return only?b:el('div','copy',el('div','ans',el('b','','まだ届いていない内容'),l.map(x=>x[1].text).join('\n')),b)};
 
+/* 進み具合の1行。画面にだけ残るときは出さない */
+const steps=(r,ph)=>{r.step.replaceChildren(...(T.step[ph]||[]).map(x=>el('span',{'✓':'ok1','…':'on','!':'ng'}[x[0]]||'',x)));return PREVIEW?'':r.step};
+/* 押す前の表示。片付いた行ではボタンだけにする */
+const before=(r,plain,...b)=>plain?el('div','btns',...b):el('div','fb',el('div','btns',...b),steps(r,'idle'));
 /* 押したあとの表示。did＝したこと、again＝取り消す・決め直す、ok＝返答の確認。高さは、押す前のボタンと同じだけ取る */
 const afterward=(path,r,ph,did,id,again,ok)=>{
   if(ph==='sending')r.msg.textContent='';
   const done=el('span','did',el('span','','✓'),did);done.firstChild.setAttribute('aria-hidden','true');done.id=id;done.tabIndex=-1;
   const alone=ph==='saved'&&quiet(stuck(path)),nx=ok||(alone?resend(path,r,true):['sending','saved'].includes(ph)||!nextPath()?'':btn('次のやることへ ↓',toNext));if(nx)nx.classList.add('nx');
-  r.step.replaceChildren(...(T.step[ph]||[]).map(x=>el('span',{'✓':'ok1','…':'on','!':'ng'}[x[0]]||'',x)));
-  const box=el('div','fb',el('div','',done,again,nx),ph==='local'?'':r.step);if(r.tall)box.style.minHeight=r.tall+'px';
+  const box=el('div','fb'+(ph==='saved'?' ng':''),el('div','',done,again,nx),steps(r,ph));if(r.tall)box.style.minHeight=r.tall+'px';
   return [alone?'':resend(path,r),box];
 };
-/* 押す前のボタンと、その下の1行の高さを控える */
-const tall=(r,b)=>{r.tall=r.msg.getBoundingClientRect().bottom-b.parentElement.getBoundingClientRect().top};
+/* 押す前の高さを控える */
+const tall=(r,b)=>{r.tall=(b.closest('.fb')||b.parentElement).getBoundingClientRect().height};
 
 /* 描き直しても、入力中の位置を守る。変換中は描き直さず、終わってから描く */
 let composing=false;
@@ -380,7 +383,7 @@ function todoRow([id,d]){
           {done,doneAt:done?new Date().toISOString():'',status:'open'},r.li,r.msg,()=>{if(v)clear(q,v)})},ph?'txt':d.done?'fin':'main fin');fin.id=(ph?'u-':'f-')+id;
       const jobs=gone||PREVIEW?[]:arr(d.asks).map(a=>{const b=btn(a.label,()=>{b.disabled=true;send(path,'request',`【依頼】「${d.title}」\n${a.text}`,null,r.li,r.msg)});b.disabled=asked||!!d.done;return b});
       const ok=d.done&&d.status==='waiting'?btn('確認しました',()=>db.doc(path).update({status:'done'}).catch(()=>{r.msg.textContent='保存できませんでした。もう一度押してください。'}),'main'):'';
-      const [send2,box]=ph?afterward(path,r,ph,T.st.done,'f-'+id,fin,ok):[resend(path,r),el('div','btns',ok,fin,...jobs)];
+      const [send2,box]=ph?afterward(path,r,ph,T.st.done,'f-'+id,fin,ok):[resend(path,r),before(r,gone||d.done,ok,fin,...jobs)];
       return [d.warn&&!gone?el('p','warn',d.warn):'',send2,answer(d),arr(d.how).length?el('ol','',...arr(d.how).map(x=>el('li','',x))):'',
         d.link?link(d.link,d.linkLabel):'',...arr(d.copies).map(copy),
         arr(d.checks).length?el('div','',el('b','','終わる前に確かめる'),el('ul','',...arr(d.checks).map(x=>el('li','',x)))):'',
@@ -442,7 +445,7 @@ function decisionRow([id,d]){
       const ok=d.status==='waiting'?btn('確認しました',()=>db.doc(path).update({status:fixed?'done':'open'}).catch(()=>{r.msg.textContent='保存できませんでした。もう一度押してください。'}),'main'):'';
       const axis=arr(d.axis),judge=gone?'':el('div','judge',el('b','','あなたが決めることです'),d.body?el('p','',d.body):'',
         axis.length?el('p','ax','選ぶときの軸'):'',axis.length?el('ul','',...axis.map(x=>el('li','',x))):'');
-      const [send2,box2]=ph?afterward(path,r,ph,T.did,'g-'+id,go,ok):[resend(path,r),el('div','btns',ok,go)];
+      const [send2,box2]=ph?afterward(path,r,ph,T.did,'g-'+id,go,ok):[resend(path,r),before(r,gone||fixed,ok,go)];
       return [send2,answer(d),judge,box,d.why?el('p','sub','おすすめの理由：'+d.why):'',note,box2,r.msg];
     });
 }
