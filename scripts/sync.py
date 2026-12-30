@@ -24,6 +24,14 @@ DARK = {
     "role": "自分で決められることと、承認が要ることの区別が、まだ分かっていません。",
     "more": "本人もまだ分かっていません。",
 }
+# 載せるときに付ける、次にすること
+NEXT = {
+    "goal": "どうなったら終わりかを決めて、書いて送る",
+    "deadline": "相手と期限を確かめて、書いて送る",
+    "now": "済んだことと止まっていることを、書いて送る",
+    "role": "承認が要ることを上司か担当に聞く",
+    "more": "分かる人に聞いて、書いて送る",
+}
 MAX = 5
 UNKNOWN = "不明"
 
@@ -33,6 +41,8 @@ FIX = {
     "reopen": "戻した理由に合わせて how と plan の done",
     "decide": "決定で変わる todos（文面も）・about・summary・plan・waits・unknowns。相手に聞く、断る、知らせることは todos に足す",
     "ask": "reply に、その場で手が動く答え",
+    "found": "分かったなら unknowns を resolved に。todos・about・plan・headline のうち変わる所。まだ残るなら next。質問なら reply",
+    "assume": "仮の答えで変わる todos（文面も）・plan。やめたなら元に戻す。unknowns は resolved にしない",
     "request": "頼まれた下書きや入力をして、link と reply、題（「内容を見て送る」など）",
 }
 # 待っている返事（waits/…）で押されたとき
@@ -41,7 +51,7 @@ WAIT = {
     "reopen": "待ち続ける期限（due）と、返事を受けて足した todos",
     "request": "催促を todos に足して文面か下書きを付け、due を直し、どこにあるかを reply に書く",
 }
-WORD = {"answer": "返事が来た", "done": "できた", "reopen": "未完了に戻した", "decide": "決めた", "ask": "質問・報告", "request": "依頼"}
+WORD = {"answer": "返事が来た", "done": "できた", "reopen": "未完了に戻した", "decide": "決めた", "ask": "質問・報告", "request": "依頼", "found": "不明への返事", "assume": "仮で進める・やめる"}
 OWN = ("threadId", "doneAt", "decidedAt")  # ボードかこのコードが書く項目
 
 
@@ -141,7 +151,7 @@ def start(board, given, out, today, sample):
             for i, (key, name, q, guess) in enumerate([x for x in dark if x[0] in DARK], 1):
                 # 自分の言葉で書き直したいときは、同じパスで board.json に書いておく
                 data.setdefault(f"unknowns/ask-{key}" + (f"{i}" if key == "more" else ""),
-                                {"order": n + i, "title": name, "text": DARK[key] + (f"いまの見立て：{guess}" if guess else ""), "resolved": False})
+                                {"order": n + i, "title": name, "text": DARK[key], "next": NEXT[key], **({"assume": guess, "assumed": True} if guess else {}), "resolved": False})
     if isinstance(data, dict):
         for p, d in data.items():
             if isinstance(d, dict):
@@ -281,12 +291,12 @@ def overview(data, today):
         print(f"P{lv} {p}｜{d.get('kind') or ('判断' if p[0] == 'd' else '')}｜{d.get('title')}{by(d.get('due'))}")
     for p, d in data.items():
         if p.startswith("unknowns/") and not d.get("resolved"):
-            print(f"不明 {p}｜{d.get('title')}{by(d.get('due'))}")
+            print(f"不明 {p}｜{d.get('title')}{by(d.get('due'))}｜" + (f"仮で進行中：{d.get('assume')}" if d.get("assumed") else f"次：{d.get('next') or 'なし'}"))
         if p.startswith("plan/") and not d.get("done"):
             print(f"段取り {p}｜{d.get('name')}：{d.get('start')}〜{d.get('end') or d.get('start')}")
 
 
-ENDS = ("done", "answer", "reopen", "decide")
+ENDS = ("done", "answer", "reopen", "decide", "assume")
 
 
 def key(d):
@@ -370,8 +380,10 @@ def apply(folder, today):
             d.setdefault("resolved", False)
         # 頼まれて作り終えたボタンは片付ける
         asked = "\n".join(x.get("text", "") for x in todo.get(path, []) if x.get("kind") == "request")
-        if asked and "asks" not in d and (d.get("reply") or d.get("link")):
+        if asked and path.startswith("todos/") and "asks" not in d and (d.get("reply") or d.get("link")):
             d["asks"] = [a for a in full.get("asks") or [] if a["text"] not in asked]
+        if path.startswith("unknowns/") and "status" not in d and (d.get("reply") or path in todo):
+            d["status"] = "waiting" if d.get("reply") else "done" if full.get("resolved") else "open"
         if path.startswith(("todos/", "decisions/", "waits/")) and "status" not in d:
             if d.get("reply"):
                 d["status"] = "waiting"
@@ -401,7 +413,7 @@ def apply(folder, today):
     err, warn = rules.check(after, today)
     err0, warn0 = rules.check(before, today)
     warn = [w for w in warn if w not in warn0]
-    big = [x for l in todo.values() for x in l if x.get("kind") in ("done", "decide")]
+    big = [x for l in todo.values() for x in l if x.get("kind") in ("done", "decide", "assume")]
     if big and "headline" not in sets.get("board/main", {}):
         warn.append(f"いまの状況は「{before['board/main'].get('headline')}」のままでよいか")
     if big and not log:
@@ -411,8 +423,10 @@ def apply(folder, today):
         warn.append(f"{'、'.join(got)}: 返事が来たのに、やることも判断も足していない。次にすることがないなら、そう reply に書く")
     warn += [f"{p}: 返事を受けて、次に何をするかの reply がない" for p in got if not sets.get(p, {}).get("reply")]
     for path, l in todo.items():
-        if any(x.get("kind") in ("ask", "request") for x in l) and path in after and not any(k in sets.get(path, {}) for k in ("reply", "link", "how", "copies")):
+        if any(x.get("kind") in ("ask", "request") for x in l) and path in after and not any(k in sets.get(path, {}) for k in ("reply", "link", "how", "copies", "assume")):
             warn.append(f"{path}: 聞かれたこと、頼まれたことに、ボード上の返答がない")
+        if any(x.get("kind") == "found" for x in l) and path in after and not any(k in sets.get(path, {}) for k in ("resolved", "reply", "next")):
+            warn.append(f"{path}: 届いた返事で分かったなら resolved、まだなら next か reply を書く")
     left = [i for i in new if i not in seen]
     if left:
         warn.append(f"反映していない内容が{len(left)}件残る（{'、'.join(left)}）")

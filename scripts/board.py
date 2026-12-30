@@ -50,7 +50,7 @@ def sample(today):
 MOCK = r"""<script>{
 const D0=__DATA__,L=[];let K='suguyaru:'+location.pathname,S=D0;try{const o=JSON.parse(localStorage.getItem(K)||'null');if(o){const F=JSON.parse(o.from),N=o.now;S=JSON.parse(JSON.stringify(D0));
 /* 作り直しても、本人が押したことは引き継ぐ。Claudeが同じ項目を直していたら、そちらを使う */
-for(const p in N){if(/^(drafts|prefs)\//.test(p)){S[p]=N[p];continue}if(!S[p]||!F[p])continue;for(const k of ['done','doneAt','choice','note','decidedAt','status'])if(JSON.stringify(N[p][k])!==JSON.stringify(F[p][k])&&JSON.stringify(S[p][k])===JSON.stringify(F[p][k]))S[p][k]=N[p][k]}}}catch(e){}
+for(const p in N){if(/^(drafts|prefs)\//.test(p)){S[p]=N[p];continue}if(!S[p]||!F[p])continue;for(const k of ['done','doneAt','choice','note','decidedAt','assumed','status'])if(JSON.stringify(N[p][k])!==JSON.stringify(F[p][k])&&JSON.stringify(S[p][k])===JSON.stringify(F[p][k]))S[p][k]=N[p][k]}}}catch(e){}
 const from=JSON.stringify(D0);const snap=p=>({id:p.split('/').pop(),exists:p in S,data:()=>S[p]});const fire=()=>{try{localStorage.setItem(K,JSON.stringify({from,now:S}))}catch(e){}L.forEach(f=>f())};
 const db={doc:p=>({get:async()=>snap(p),set:async d=>{S[p]=d;fire()},update:async d=>{S[p]={...S[p],...d};fire()},onSnapshot:n=>{const f=()=>n(snap(p));L.push(f);f()}}),collection:c=>({onSnapshot:n=>{const f=()=>n({docs:Object.keys(S).filter(k=>k.startsWith(c+'/')).map(snap)});L.push(f);f()}})};
 const T='__TODAY__';if(T){const D=Date,z=new D(T+'T09:00:00').getTime()-D.now(),n=()=>D.now()+z;window.Date=class extends D{constructor(...a){a.length?super(...a):super(n())}static now(){return n()}}}
