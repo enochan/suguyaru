@@ -6,7 +6,7 @@
 <title>すぐやる</title>
 <meta name="claude:search" content="1つの案件を終わりまで進めるためのボード「すぐやる」。やること（今日・数日以内・数週間以内）と判断、概要、段取り、作業記録を1枚で見る。ボタンを押すとClaudeに届き、Claudeの作業結果がページに反映される。タスク管理、進行管理、TODOボード。">
 <style>
-/* 見た目の決まり。傾きはロゴと同じ19度で、段の札・主ボタン・見出しの線・段取りの棒だけに使う。赤はロゴと急ぎの印だけに使う */
+/* 見た目の決まり。傾きはロゴと同じ19度で、段の札・主ボタン・見出しの線・段取りの棒だけに使う。赤はロゴ、見出しの線、急ぎの印だけに使う */
 :root{--tilt:skewX(-19deg);--band:#175e7a}
 :root{color-scheme:light!important;--bg:#fff;--ink:#15262e;--sub:#50626b;--line:#d3dde1;--soft:#f0f5f7;--head:#e6f0f4;--fin:#d9efe0;--fin-ink:#22633f;--fin-line:#7dbb95;--acc:#175e7a;--on:#fff;--bad:#b3311e;--bar:56px}
 /* 表示元のページの設定に左右されないよう、色は data-look だけで決める */
@@ -15,6 +15,8 @@
 [hidden]{display:none!important}
 html{scroll-padding-top:calc(var(--bar) + 12px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Yu Gothic UI","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;overflow-x:clip;overflow-wrap:anywhere}
+/* 太字の中のbは、決めておかないと極太（900）になり、Macで文字がつぶれる */
+b{font-weight:700}
 main,.top>*{max-width:880px;margin:0 auto;padding:0 20px}
 main{padding-bottom:96px}
 p,h1,h2,h3,ul,ol,dl,dd{margin:0;padding:0}
@@ -55,7 +57,7 @@ h2{font-size:19px;line-height:1.5;margin:0 0 16px}
 main section{margin-top:52px}
 main #s-todo{margin-top:24px}
 main h2{display:flex;align-items:center;gap:12px;font-size:22px}
-main h2::before{content:"";flex:none;width:6px;height:24px;margin-left:4px;border-radius:1px;background:var(--acc);transform:var(--tilt)}
+main h2::before{content:"";flex:none;width:6px;height:24px;margin-left:4px;border-radius:1px;background:#c9302c;transform:var(--tilt)}
 h3{font-size:14px;color:var(--sub);margin:22px 0 4px}
 .sub{color:var(--sub);font-size:14px}
 .off{margin-top:12px;color:var(--bad);font-size:14px}
@@ -124,11 +126,11 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .p0{--p:#c9302c;--on-p:#fff}.p1{--p:#f0a818;--on-p:#2b1d00}.p2{--p:#4f7186;--on-p:#fff}
 .p h3{display:flex;align-items:center;gap:9px;padding-bottom:7px;border-bottom:2px solid var(--p);margin-bottom:0;color:var(--ink)}
 .p li:first-child{border-top:0}
-.p h3 b,.past .ok{position:relative;z-index:0;padding:1px 12px;background:none;font-size:14px}
+.p h3 b,.past .ok{position:relative;z-index:0;padding:1px 12px;background:none;font-size:14px;letter-spacing:.05em}
 :is(.p h3 b,.past .ok)::before{content:"";position:absolute;inset:0 4px;z-index:-1;border-radius:3px;background:var(--p,var(--fin));transform:var(--tilt)}
 .p h3 b{color:var(--on-p)}
-.kind{display:inline-block;margin-right:9px;padding:1px 9px;border-radius:5px;background:#6a45a8;color:#fff;font-size:13px;line-height:1.6}
-.kind.plain{background:var(--head);color:var(--sub)}
+.kind{display:inline-block;margin-right:9px;padding:1px 9px;border-radius:5px;background:#6a45a8;color:#fff;font-size:13px;line-height:1.6;letter-spacing:.05em}
+.kind.plain{background:var(--head);color:var(--sub);font-weight:400}
 .judge{width:100%;padding:12px 16px 14px;border-radius:8px;background:color-mix(in srgb,#6a45a8 9%,var(--bg))}
 [data-look=dark] .judge{background:color-mix(in srgb,#9d7ad8 20%,var(--bg))}
 .judge>b{font-size:15px}.judge .ax{margin-top:8px;font-size:14px;font-weight:700}

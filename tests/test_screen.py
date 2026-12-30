@@ -65,6 +65,7 @@ CASES = {
     "使い方は初めて開いたときに出る": ("await W(300);return{出た:G0,閉じた:!$i('guide').open,記録:G('prefs/main').guideSeen}", GUIDE, {"出た": True, "閉じた": True, "記録": True}, None),
     "使い方は2回目からは出ない": ("return G0", GUIDE, False, edit("prefs/main", guideSeen=True)),
     "リンクは名前だけの箇条書き": ("return[...document.querySelectorAll('#about .lk')].map(u=>[...u.children].map(l=>l.textContent))", OK, [["#公開講座-準備", "#会場-予約"], ["企画書"]], None),
+    "文字が極太にならない": ("return[...document.body.querySelectorAll('*')].filter(e=>getComputedStyle(e).fontWeight>700).map(e=>e.className||e.tagName)", OK, [], None),
     "P0からP2の振り分けがコードと同じ": ("return[...document.querySelectorAll('#todos .p')].map(g=>[...g.querySelectorAll('li.row')].length)", OK, "level", None),
 }
 
