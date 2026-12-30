@@ -9,7 +9,6 @@
 | `name` | 案件名。短く |
 | `headline` | いまの状況を1文で。画面の上に固定で出る。何が決まったか、止まっているなら理由、次に何が要るかを書く |
 | `updated` | 更新日 |
-| `waits` | 待っている返事。「やること」の下に出る。`[{who, what, due?}]` |
 | `summary` | 案件の概要を2〜3文 |
 | `about` | 概要の項目。`[{k, v?, links?}]`。目的、対象、数、期日、完了の条件、資料など。リンクは1つでも `links:[{label, link}]` に入れる。画面には「・リンク名」だけが並ぶので、`label` は資料やチャンネルの名前にし、「〜を開く」や説明は付けない。SlackなどのURLは `k` を「関連チャンネル」、`label` を「#チャンネル名」にする |
 | `extras` | 追加の節。`[{t, lead?, rows:[{k, v?, links?}]}]`（なくてよい） |
@@ -41,6 +40,21 @@ Claudeが返す項目：`reply`（答え）、`replyLink`・`replyLinkLabel`、`
 
 `order`, `title`, `due`, `p`（`todos` と同じ）, `body`（なぜ今決めるか）, `axis`（選ぶときの軸。文字列の配列で2〜3個。「〜に間に合うか」のように、選択肢を比べられる問いで書く）, `options`（`[{id, label, text, rec?}]`）, `why`（おすすめの理由）, `status`（はじめは `"open"`）。
 ボードが書き込む項目：`choice`・`note`・`decidedAt`・`status`・`threadId`。反映が済むと `status` が `"done"` になり、「決定」と出て「終わったこと」に移る。`reply` を書いたときは `"waiting"` になり、本人が「確認しました」を押すと移る。どちらも `apply` が入れる。
+
+## waits/w01 …
+
+待っている返事。1件ずつ、「やること」の下の「相手からの返事」に開閉の行で並ぶ。本人は、届いた返事をその行に貼り付けて「返事が来た」を押す。
+
+| 項目 | 中身 |
+|---|---|
+| `order`, `who`, `what` | 並び順、相手（役割で書く）、待っている返事。`what` は「仮予約の可否」のように短く |
+| `due` | 返事が要る日 |
+| `next` | 返事が来たあとにすること。1〜2文。返事で分かれるなら「取れたら〜。取れなければ〜」と書く。行の中に「そのあと」として出る |
+| `link`, `linkLabel` | 返事が届く場所（メールのスレッド、チャンネルなど）。分かるときだけ |
+| `done`, `status` | 書かなければ、はじめは `false` と `"open"` が入る。`done` が `true` なら「受け取った」と出て、「終わったこと」に移る |
+
+ボードが書き込む項目：`done`・`doneAt`・`status`・`threadId`。Claudeが返す項目：`reply`、`replyLink`・`replyLinkLabel`、`status`。
+前の版で作ったボードの `board/main` の `waits` は、`pull` がこの形に読み替え、次の `apply` で移る。
 
 ## unknowns/u01 …
 
@@ -74,8 +88,8 @@ Claudeが返す項目：`reply`、`replyLink`・`replyLinkLabel`、`status`（`t
 
 | 項目 | 中身 |
 |---|---|
-| `path` | どのやること・判断か（`todos/t01`、`unknowns/u01` など） |
-| `kind` | `ask`（質問・報告）、`request`（ボタンでの依頼）、`done`（できた）、`reopen`（未完了に戻した）、`decide`（決めた）、`answer`（不明について分かったこと、質問）、`assume`（仮の答えで進める、やめる） |
+| `path` | どのやること・判断・待っている返事か・不明か（`todos/t01`、`unknowns/u01` など） |
+| `kind` | `ask`（質問・報告）、`request`（ボタンでの依頼）、`done`（できた）、`answer`（返事が来た）、`reopen`（未完了、返事待ちに戻した）、`decide`（決めた）、`found`（不明について分かったこと、質問）、`assume`（仮の答えで進める、やめる） |
 | `text` | 届く文。「できた」と一緒に書いた結果もここに入る |
 | `at` | 押した時刻 |
 | `files` | 付けたファイル。`[{name, items:[{id, name, type}], count?, skip?}]`。`items` の `id` を `read_asset` に渡して読む。`skip` は渡せなかったもの |
@@ -92,11 +106,11 @@ Claudeが返す項目：`reply`、`replyLink`・`replyLinkLabel`、`status`（`t
 
 ## status の意味
 
-`todos`・`decisions`・`unknowns` の `status`。まだ反映していない `inbox` があるときは、ボードがそちらを優先して「未送信」「依頼中」と出す。「できた」「これで決める」を押した行では、札は「できた」「決定」のまま（届いていなければ「未送信」も並ぶ）で、押した場所に「保存、Claudeに届いた、反映した」の進み具合が出る。
+`todos`・`decisions`・`waits`・`unknowns` の `status`。まだ反映していない `inbox` があるときは、ボードがそちらを優先して「未送信」「依頼中」と出す。「できた」「これで決める」を押した行では、札は「できた」「決定」のまま（届いていなければ「未送信」も並ぶ）で、押した場所に「保存、Claudeに届いた、反映した」の進み具合が出る。
 
 | 値 | 意味 | 表示 |
 |---|---|---|
-| `open` | 何も起きていない | 未完了（期限を過ぎたら「期限切れ」）、判断は「未決定」 |
+| `open` | 何も起きていない | 未完了（期限を過ぎたら「期限切れ」）、判断は「未決定」、待っている返事は「返事待ち」 |
 | `working` | Claudeが作業中 | 作業中 |
 | `waiting` | Claudeが返した（`reply` が要る）。本人が見る番。完了したやることも、本人が「確認しました」を押すまで上に残る | 返答あり |
-| `done` | 片付いた | `decisions` は「決定」（`waiting` のときも、選んであれば「決定」を並べて出す）、`todos` は `done` が `true` なら「できた」 |
+| `done` | 片付いた | `decisions` は「決定」（`waiting` のときも、選んであれば「決定」を並べて出す）、`todos` は `done` が `true` なら「できた」、`waits` は「受け取った」 |

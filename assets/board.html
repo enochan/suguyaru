@@ -69,11 +69,11 @@ summary{cursor:pointer}
 .row>details>summary small{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 10px;font-size:14px;font-weight:400;color:var(--sub)}
 .chip{display:inline-flex;justify-content:center;gap:5px;min-width:88px;padding:2px 9px;border:1px solid;border-radius:6px;font-size:13px;font-weight:700;line-height:1.5}
 /* まだ何も起きていない行の札は、枠を出さずに静かにする */
-.chip:is(.open,.pick,.unsure,.guess){color:var(--sub);border-color:transparent;font-weight:400}
+.chip:is(.open,.pick,.wait,.unsure,.guess){color:var(--sub);border-color:transparent;font-weight:400}
 .chip.late,.chip.saved{color:var(--bad)}
 .chip.sent,.chip.working{color:var(--acc);border-style:dashed}
 .chip.waiting{background:var(--acc);border-color:var(--acc);color:var(--on)}
-.chip:is(.done,.fixed,.known){background:#2e7d4f;border-color:#2e7d4f;color:#fff}
+.chip:is(.done,.fixed,.got,.known){background:#2e7d4f;border-color:#2e7d4f;color:#fff}
 .late,.row>details>summary .late{color:var(--bad)}
 .in{display:grid;gap:14px;padding:4px 0 22px 36px;justify-items:start}
 .in>*{max-width:100%}
@@ -144,7 +144,7 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .more>summary::-webkit-details-marker{display:none}
 .log li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:5px 0;font-size:15px}
 .log time{color:var(--sub)}
-@media(max-width:620px){#hand .wide{display:none}#hand{padding:3px 9px}nav a{margin-right:16px}.row>details>summary{grid-template-columns:24px minmax(0,1fr)}.in{padding-left:0}.row>details>summary small{grid-column:2;justify-content:flex-start;flex-direction:row-reverse;justify-content:flex-end}h1{font-size:18px;gap:8px}h1 b svg{height:26px}h1 small{margin-left:17px}h1 small::before{left:-13px}#name{font-size:16px}#headline{font-size:16px}main h2{font-size:20px}.chip:is(.open,.pick,.unsure,.guess){min-width:0;padding-inline:0}.kv>div,.g{grid-template-columns:minmax(0,1fr)}.g .t{height:26px}.g p{padding-bottom:0}}
+@media(max-width:620px){#hand .wide{display:none}#hand{padding:3px 9px}nav a{margin-right:16px}.row>details>summary{grid-template-columns:24px minmax(0,1fr)}.in{padding-left:0}.row>details>summary small{grid-column:2;justify-content:flex-start;flex-direction:row-reverse;justify-content:flex-end}h1{font-size:18px;gap:8px}h1 b svg{height:26px}h1 small{margin-left:17px}h1 small::before{left:-13px}#name{font-size:16px}#headline{font-size:16px}main h2{font-size:20px}.chip:is(.open,.pick,.wait,.unsure,.guess){min-width:0;padding-inline:0}.kv>div,.g{grid-template-columns:minmax(0,1fr)}.g .t{height:26px}.g p{padding-bottom:0}}
 #guide .dots{list-style:disc;padding-left:1.3em}
 #guide .dots li{display:list-item;padding:3px 0}
 #guide .dots b{display:inline}
@@ -156,6 +156,8 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .p h3 b{color:var(--on-p)}
 .kind{display:inline-block;margin-right:9px;padding:1px 9px;border-radius:5px;background:#6a45a8;color:#fff;font-size:13px;line-height:1.6;letter-spacing:.05em}
 .kind.plain{background:var(--head);color:var(--sub);font-weight:400}
+.todo{width:100%;padding:12px 16px 14px;border-radius:8px;background:var(--head)}.todo>b{font-size:15px}.todo p{margin-top:6px}
+.pw>.sub{padding-top:7px}
 .judge{width:100%;padding:12px 16px 14px;border-radius:8px;background:color-mix(in srgb,#6a45a8 9%,var(--bg))}
 [data-look=dark] .judge{background:color-mix(in srgb,#9d7ad8 20%,var(--bg))}
 .judge>b{font-size:15px}.judge .ax{margin-top:8px;font-size:14px;font-weight:700}
@@ -174,7 +176,9 @@ textarea{width:100%;min-height:48px;font:inherit;line-height:1.5;color:inherit;b
 .due b{font-size:17px;font-variant-numeric:tabular-nums}
 /* 不明の行。題の下に、次にすることを閉じたままでも出す */
 .nxt{display:block;font-size:14px;font-weight:400;color:var(--acc)}
-.way{display:grid;gap:8px;justify-items:start;width:100%}.way>*{max-width:100%}.way>b{font-size:14px}
+/* 進め方ごとに枠で囲み、見出しに地の色を敷いて、どこまでが1つか分かるようにする */
+.way{display:grid;gap:10px;justify-items:start;width:100%;padding:0 14px 14px;border:1px solid var(--line);border-radius:8px}.way>*{max-width:100%}
+.way>b{width:calc(100% + 28px);max-width:none;margin:0 -14px 2px;padding:7px 14px;border-radius:7px 7px 0 0;background:var(--head);font-size:14px}
 /* やることの中の見出しは全部同じ形。札の色と記号で分ける */
 .pw{--p:#6b7075;--on-p:#fff}.pw .kv>div:first-child{border-top:0}
 .past{margin-top:12px}
@@ -236,11 +240,12 @@ main section *{scroll-margin-top:var(--hd)}
 <dialog id="guide" aria-labelledby="gt">
   <h2 id="gt">すぐやるの使い方</h2>
   <p class="sub">この案件を、Claudeと一緒に終わりまで進めるためのページです。</p>
-  <h3>することは3つ</h3>
+  <h3>することは4つ</h3>
   <ol>
     <li><b>やって、「できた」を押す</b>いちばん急ぐことが「やること」の先頭に、開いた状態で出ます。手順や貼り付ける文面は、その中にあります。「できた」を押すとClaudeに届き、状況が更新されます。どこまで進んだかは、押した場所に出ます。</li>
     <li><b>迷ったら、書いて「送る」を押す</b>質問も結果の報告も、同じ欄に書けます。資料は、欄に貼り付けるか「ファイルを付ける」で一緒に送れます。Claudeの答えは同じ場所に出ます。</li>
     <li><b>選んで、「これで決める」を押す</b>紫の「判断」が付いたものは、あなたが決めることです。選ぶときの軸も中にあります。決めた内容に合わせて、Claudeが段取りを直します。</li>
+    <li><b>相手から返事が来たら、貼り付けて「返事が来た」を押す</b>「相手からの返事」で、来た返事の行を開きます。次にやることは、Claudeが「やること」に足します。</li>
   </ol>
   <h3>知っておくこと</h3>
   <ul class="dots">
@@ -257,7 +262,7 @@ main section *{scroll-margin-top:var(--hd)}
 <script>
 {
 /* 文言。別の言語で使うときはここを書き換える */
-const T={p:['今日','数日以内','数週間以内'],st:{open:'未完了',pick:'未決定',unsure:'未確認',guess:'仮で進行中',known:'分かった',late:'期限切れ',saved:'未送信',sent:'依頼中',working:'作業中',waiting:'返答あり',done:'できた',fixed:'決定'},
+const T={p:['今日','数日以内','数週間以内'],st:{open:'未完了',pick:'未決定',unsure:'未確認',guess:'仮で進行中',known:'分かった',late:'期限切れ',wait:'返事待ち',got:'受け取った',saved:'未送信',sent:'依頼中',working:'作業中',waiting:'返答あり',done:'できた',fixed:'決定'},
   did:'決めた',
   /* 進み具合。idle＝押す前、sending＝送っている途中、saved＝届かなかった、sent＝届いた、working＝作業中、done＝反映済み */
   step:{idle:['○ 保存','○ Claudeに届く','○ 反映'],sending:['✓ 保存','… Claudeに送信中','○ 反映'],saved:['✓ 保存','! まだ届いていません','○ 反映'],sent:['✓ 保存','✓ Claudeに届いた','… 反映待ち'],working:['✓ 保存','✓ Claudeに届いた','… 作業中'],done:['✓ 保存','✓ Claudeに届いた','✓ 反映した']}};
@@ -266,7 +271,7 @@ const $=i=>document.getElementById(i);
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k.filter(x=>x!=null&&x!==''));return e};
 const PREVIEW='previewStore' in window;
 const arr=x=>Array.isArray(x)?x:x?[x]:[];
-let db=null,cm=null,saver=null,store=null,logs=[],board={},todos=[],decisions=[],unknowns=[],plan=[],inbox=[];
+let db=null,cm=null,saver=null,store=null,logs=[],board={},todos=[],decisions=[],waits=[],unknowns=[],plan=[],inbox=[];
 
 /* 書きかけは欄ごとに {v,at} で持つ。すぐブラウザに、少し待ってデータにも保存し、新しいほうを採る */
 const draft={},timers={};
@@ -307,17 +312,17 @@ const unsent=path=>mine(path).filter(x=>x[1].state==='saved');
 const sending=new Set(),stuck=path=>sending.has(path)?[]:unsent(path);
 const stateOf=(path,d)=>stuck(path).length?'saved':d.status==='working'?'working':mine(path).length?'sent':d.status;
 /* 「できた」「これで決める」を押したあと、どこまで進んだか。画面を離れて片付いた行や、戻した行では空になる */
-const ENDS=['done','decide'],quiet=l=>l.every(x=>ENDS.includes(x[1].kind));
+const ENDS=['done','decide','answer'],quiet=l=>l.every(x=>ENDS.includes(x[1].kind));
 function phase(path,d){
-  if(PREVIEW)return here.has(path)&&(path[0]==='t'?d.done:d.choice)?'local':'';
-  if(path[0]==='t'?!d.done:!d.choice)return '';
+  if(PREVIEW)return here.has(path)&&(path[0]==='d'?d.choice:d.done)?'local':'';
+  if(path[0]==='d'?!d.choice:!d.done)return '';
   const x=inbox.filter(x=>x[1].path===path&&[...ENDS,'reopen'].includes(x[1].kind)).at(-1)?.[1];
   if(!x)return sending.has(path)?'sending':'';
   if(x.kind==='reopen')return '';
   return x.state==='saved'?sending.has(path)?'sending':'saved':x.state==='sent'&&d.status==='working'?'working':x.state;
 }
 /* 右端の札。色だけに頼らず、印と文字でも分かるようにする */
-const MARK={late:'!',saved:'!',sent:'…',working:'…',waiting:'●',done:'✓',fixed:'✓',known:'✓'};
+const MARK={late:'!',saved:'!',sent:'…',working:'…',waiting:'●',done:'✓',fixed:'✓',got:'✓',known:'✓'};
 const chip=k=>{const m=MARK[k]?el('span','',MARK[k]):'';if(m)m.setAttribute('aria-hidden','true');return el('span','chip '+k,m,T.st[k])};
 const claude=(path,d)=>{const s=stateOf(path,d);return ['saved','sent','working','waiting'].includes(s)?s:''};
 /* 終わった行に添える札は、本人の操作が要るものだけにする */
@@ -325,7 +330,7 @@ const side=(path,d,end,none,extra,gone)=>{const s=claude(path,d),c=end&&s!=='sav
   return el('small','',extra||'',gone||!d.due?'':el('span','due'+(!end&&left<=0?' late':''),el('b','',n==null?d.due:mdw(n)),el('span','',late||n==null?'':left||end?'まで':'今日まで')),end?chip(end):'',c?chip(c):end?'':chip(late?'late':none))};
 
 const busy=new Set();
-const docOf=path=>{const [c,i]=path.split('/');return ({todos,decisions,unknowns})[c].find(x=>x[0]===i)?.[1]||{}};
+const docOf=path=>{const [c,i]=path.split('/');return ({todos,decisions,waits,unknowns})[c].find(x=>x[0]===i)?.[1]||{}};
 /* 未送信のものをまとめて届ける。届いてから sent にする */
 async function deliver(path,node,msg,extra=[]){
   const l=[...unsent(path).filter(x=>!extra.some(e=>e[0]===x[0])),...extra];if(!l.length)return;
@@ -336,7 +341,7 @@ async function deliver(path,node,msg,extra=[]){
     const first=async()=>cm.sendToClaude({anchor:await cm.anchorFor(node),text});let r;
     if(threadId)try{r=await cm.sendToClaude({threadId,text})}catch(e){if(e.code!=='not_found'&&e.code!=='reply_limit')throw e;r=await first()}
     else r=await first();
-    msg.textContent=quiet(l)?'':l.at(-1)[1].kind==='reopen'?'未完了に戻し、Claudeに届きました。':'Claudeに届きました。返答を待っています。';
+    msg.textContent=quiet(l)?'':l.at(-1)[1].kind==='reopen'?(path[0]==='w'?'返事待ち':'未完了')+'に戻し、Claudeに届きました。':'Claudeに届きました。返答を待っています。';
     await Promise.all(l.map(x=>db.doc('inbox/'+x[0]).update({state:'sent'}).catch(()=>{})));
     inbox=inbox.map(x=>x[1].state==='saved'&&l.some(e=>e[0]===x[0])?[x[0],{...x[1],state:'sent'}]:x);
     if(r.threadId!==threadId)await db.doc(path).update({threadId:r.threadId}).catch(()=>{});
@@ -583,18 +588,18 @@ const LIVE=['saved','sent','working','waiting'];
 const here=new Set();
 const settled=t=>over(t)&&!here.has(t[3])&&!LIVE.includes(stateOf(t[3],t[1]));
 /* 判断もやることの1つとして同じ列に並べる。[id, 中身, 段, パス] */
-const over=([,d,,path])=>path[0]==='t'?!!d.done:decided(d)||mine(path).some(x=>x[1].kind==='decide');
+const over=([,d,,path])=>path[0]!=='d'?!!d.done:decided(d)||mine(path).some(x=>x[1].kind==='decide');
 /* 次に手を付ける行。急ぐ順の先頭 */
 const everything=()=>[...todos.map(([i,d])=>[i,d,level(d),'todos/'+i]),...decisions.map(([i,d])=>[i,d,level(d),'decisions/'+i])];
 const nextPath=()=>everything().filter(t=>!over(t)).sort((a,b)=>a[2]-b[2]||(a[1].order||0)-(b[1].order||0))[0]?.[3];
 const toNext=()=>{const n=rows[nextPath()];if(n){n.det.open=true;go(n.li);n.sum.focus({preventScroll:true})}};
-const paint=t=>(t[3][0]==='t'?todoRow(t):decisionRow(t)).li;
+const paint=t=>({t:todoRow,d:decisionRow,w:waitRow})[t[3][0]](t).li;
 /* 固定した見出しの下端。ここから下が、中身の見えるところ */
 const edge=()=>{const h=document.querySelector('.hd'),s=getComputedStyle(h).position==='sticky';return document.querySelector('.top').getBoundingClientRect().bottom+(s?h.offsetHeight+44:0)};
 /* 一斉に閉じる。見ていた行は、閉じたあとも見えるところに残す */
 const shutState=()=>{$('shut').disabled=![...$('s-todo').querySelectorAll('details[open]')].some(d=>doneBox.open||!doneBox.contains(d))};
 $('shut').addEventListener('click',()=>{
-  const y=edge(),n=[...$('s-todo').querySelectorAll('#todos .row,#unknowns .row,.past')].find(x=>x.getBoundingClientRect().bottom>y),at=n&&Math.max(y,n.getBoundingClientRect().top);
+  const y=edge(),n=[...$('s-todo').querySelectorAll('#todos .row,#waits .row,#unknowns .row,.past')].find(x=>x.getBoundingClientRect().bottom>y),at=n&&Math.max(y,n.getBoundingClientRect().top);
   $('s-todo').querySelectorAll('details[open]').forEach(d=>{d.open=false});shutState();
   if(n&&scrollY>0)scrollBy({top:n.getBoundingClientRect().top-at,behavior:'instant'});
 });
@@ -606,16 +611,47 @@ function paintTodos(){
   if(composing)return;
   const all=everything();
   const live=all.filter(t=>!settled(t)).sort((a,b)=>a[2]-b[2]||(a[1].order||0)-(b[1].order||0)),open=live.filter(t=>!over(t));
-  const at=t=>String(t[1].doneAt||t[1].decidedAt||''),fin=all.filter(settled).sort((a,b)=>at(b).localeCompare(at(a)));
+  const at=t=>String(t[1].doneAt||t[1].decidedAt||''),fin=[...all,...waiting()].filter(settled).sort((a,b)=>at(b).localeCompare(at(a)));
   steady(()=>{
     groups.forEach((g,i)=>{const l=live.filter(t=>t[2]===i);g.hidden=!l.length;place(g.lastChild,l.map(paint))});
     place(doneBox.lastChild,fin.map(paint));doneBox.hidden=!fin.length;doneTitle.textContent=`終わったこと（${fin.length}）`;
+    place(waitBox.lastChild,waiting().filter(t=>!settled(t)).map(paint));place($('waits'),waitBox.lastChild.firstChild?[waitBox]:oldWaits());
     place($('todos'),groups);place($('past'),[doneBox]);
   });
   paintUnknowns();shutState();
   const c=open[0];$('none').hidden=!!c;$('none').textContent=all.length?'いまやることはありません。返事や次の動きを待っています。':'まだ登録がありません。';
   /* やることと判断の両方がそろったら、先頭を1度だけ開く。あとで勝手に開け閉めしない */
   if(loaded.size===2&&c&&!opened){rows[c[3]].det.open=true;opened=c[3]}
+}
+
+/* 相手からの返事。来たら、貼り付けて押すところまでを行の中で済ませる。次にやることは、Claudeが「やること」に足す */
+const waiting=()=>waits.map(([i,d])=>[i,d,0,'waits/'+i]);
+const waitBox=el('div','',title3('待ち','相手からの返事'),el('p','sub','返事が来たら、その行を開いて貼り付けてください。次にやることは、Claudeが「やること」に足します。'),el('ul'));
+/* 前の版で作ったデータ（board/main の waits）。次にClaudeが直すときに、上の形へ移る */
+const oldWaits=()=>arr(board.waits).length?[title3('待ち','相手からの返事'),el('p','sub','返事が来たら、Claudeのチャットに貼り付けてください。'),el('dl','kv',...arr(board.waits).map(w=>el('div','',el('dt','',w.who),el('dd','',w.what,' ',el('small','',dueEl(w.due))))))]:[];
+function waitRow([id,d]){
+  const path='waits/'+id,gone=settled([id,d,0,path]),ph=gone?'':phase(path,d),name=`${d.who}：${d.what}`;
+  const asked=stateOf(path,d)==='working'||mine(path).some(x=>x[1].kind==='request');
+  return row(path,JSON.stringify([name,d.next,d.link,d.linkLabel,d.done,d.reply,d.replyLink,d.status==='waiting',asked,gone,ph,!!nextPath(),stuck(path).map(x=>x[0])]),
+    [el('span','',el('b','kind plain',d.who),d.what),side(path,d,d.done?'got':'','wait','',gone)],
+    r=>{
+      const q=field('q-'+id,d.done?'Claudeに聞く、付け足す':'届いた返事を貼り付ける、聞いた内容を書く');
+      const ask=btn('送る',()=>{const v=q.value.trim();if(!v&&!held(path).length){q.focus();return}
+        send(path,'ask',`【質問・報告】「${name}」\n${v}`,null,r.li,r.msg,()=>clear(q,v))});
+      const show=()=>{ask.disabled=!q.value.trim()&&!held(path).length};q.addEventListener('input',show);q.addEventListener('sync',show);
+      const fin=btn(ph?'取り消す':d.done?'返事待ちに戻す':'返事が来た',()=>{const v=q.value.trim(),done=!d.done;
+        if(done&&!v&&!held(path).length){r.msg.textContent='先に、届いた返事を上の欄に貼り付けてください。電話などで聞いたときは、内容を短く書いてください。';q.focus();return}
+        if(!ph)tall(r,fin);
+        send(path,done?'answer':'reopen',`【${done?'返事が来た':'返事待ちに戻した'}】「${name}」${v?'\n'+v:''}`,{done,doneAt:done?new Date().toISOString():'',status:'open'},r.li,r.msg,()=>{if(v)clear(q,v)})},ph?'txt':d.done?'fin':'main fin');fin.id=(ph?'u-':'f-')+id;
+      const nudge=btn('催促の文面を頼む',()=>{nudge.disabled=true;send(path,'request',`【依頼】「${name}」\n返事がまだ来ません。催促の文面を作ってください。送信はしません。`,null,r.li,r.msg)});nudge.disabled=asked;
+      const ok=d.status==='waiting'?btn('確認しました',()=>db.doc(path).update({status:d.done?'done':'open'}).catch(()=>{r.msg.textContent='保存できませんでした。もう一度押してください。'}),d.done?'main':''):'';
+      /* 押した直後は、画面が動かないように説明と欄をそのまま残す */
+      const past=d.done&&(gone||!!d.reply),todo=past?'':el('div','todo',el('b','','返事が来たら'),PREVIEW?el('p','','届いた返事を、Claudeのチャットに貼り付けてください。'):el('ol','',el('li','','届いた返事を下の欄に貼り付ける。電話などで聞いたときは、内容を短く書く'),el('li','','「返事が来た」を押す')),d.next?el('p','',el('b','','そのあと：'),d.next):'');
+      const to=d.link?link(d.link,d.linkLabel||'返事が届く場所'):'';
+      if(PREVIEW)return [answer(d),todo,to];
+      const [send2,box]=ph?afterward(path,r,ph,T.st.got,'f-'+id,fin,ok):[resend(path,r),before(r,gone||d.done,d.done?ok:'',fin,d.done?'':nudge,d.done?'':ok)];
+      return past?[send2,answer(d),to,box,r.msg,talk(path,q,ask,show)]:[send2,answer(d),todo,to,talk(path,q,d.done?ask:'',show),box,r.msg];
+    });
 }
 
 /* 判断と、まだ分からないこと */
@@ -656,13 +692,13 @@ function unknownRow([id,d]){
       const top=[d.text?el('p','',d.text):'',resend(path,r),answer(d),ok];
       if(d.resolved)return [...top,r.msg];
       const job=(t,s)=>{if(PREVIEW)return '';const b=btn(t,()=>{b.disabled=true;send(path,'request',`【依頼】「${d.title}」\n${s}`,null,r.li,r.msg)});b.disabled=asked;return b};
-      const way=(t,...k)=>{const l=k.filter(x=>x!=='');return l.length?el('div','way',t?el('b','',t):'',...l):''};
+      const way=(t,...k)=>{const l=k.filter(x=>x!=='');return l.length?el('div','way',el('b','',t),...l):''};
       const q=field('x-'+id,'分かったこと、聞きたいことを書く'),ask=btn('送る',()=>{const v=q.value.trim();if(!v&&!held(path).length){q.focus();return}
-        send(path,'answer',`【不明への返事】「${d.title}」${v?'\n'+v:''}`,null,r.li,r.msg,()=>clear(q,v))});
+        send(path,'found',`【不明への返事】「${d.title}」${v?'\n'+v:''}`,null,r.li,r.msg,()=>clear(q,v))});
       const show=()=>{ask.disabled=!q.value.trim()&&!held(path).length};q.addEventListener('input',show);q.addEventListener('sync',show);show();
       const flip=btn(guess?'仮で進めるのをやめる':'仮で進める',()=>send(path,'assume',guess?`【仮で進めるのをやめた】「${d.title}」`:`【仮で進める】「${d.title}」\n仮の答え：${d.assume}`,{assumed:!guess},r.li,r.msg),guess?'txt':'');flip.id='y-'+id;
       return [...top,
-        self(d.who)&&!d.link&&!arr(d.copies).length?'':way(arr(d.copies).length?'':self(d.who)?'確かめる':d.who+'に聞く',d.link?link(d.link,d.linkLabel):'',...arr(d.copies).map(copy),
+        self(d.who)&&!d.link&&!arr(d.copies).length?'':way(self(d.who)?'確かめる':d.who+'に聞く',d.link?link(d.link,d.linkLabel):'',...arr(d.copies).map(c=>{const n=copy(c);if(arr(d.copies).length<2)n.firstChild.remove();return n}),
           d.link||arr(d.copies).length?'':job('聞く文面を頼む','確認先に聞く文面を作ってください。')),
         PREVIEW?'':way('分かったら、書いて送る',talk(path,q,ask,show)),
         d.assume?way(guess?'いまの仮の答え':'待てないときは、仮の答えで進める',el('p','',d.assume),flip):way('待てないとき',job('仮の答えを考えてもらう','分からないままでも進められるように、仮の答えを考えてください。')),
@@ -685,7 +721,7 @@ function paintBoard(){
   const b=board;$('name').textContent=$('name').title=b.name||'';$('headline').textContent=b.headline||'';
   $('updated').textContent=[b.updated?(num(b.updated)==null?b.updated:mdw(num(b.updated)))+'更新':''].filter(Boolean).join('　');
   kv($('about'),b.about);
-  $('waits').replaceChildren(...(arr(b.waits).length?[title3('待ち','相手からの返事'),el('dl','kv',...arr(b.waits).map(w=>el('div','',el('dt','',w.who),el('dd','',w.what,' ',el('small','',dueEl(w.due))))))]:[]));
+  paintTodos();
   $('summary').textContent=b.summary||'';
   $('extras').replaceChildren(...arr(b.extras).map((x,i)=>{const d=el('dl','kv');kv(d,x.rows);const s=el('section','',el('h2','',x.t),x.lead?el('p','sub',x.lead):'',d);s.id='s-x'+i;return s}));
   nav();
@@ -764,12 +800,13 @@ function handoff(){
     arr(d.copies).forEach(c=>next.push('',`${c.k}：`,'',...quote(c.v)));
   });
   sec('これからやること',next.length?next:['いまやることはありません。']);
-  sec('待っている返事',arr(b.waits).map(x=>`- ${x.who}：${in1(x.what)}${x.due?`（${day(x.due)}まで）`:''}`));
+  sec('待っている返事',[...waits.map(x=>x[1]).filter(x=>!x.done),...arr(b.waits)].map(x=>`- ${x.who}：${in1(x.what)}${x.due?`（${day(x.due)}まで）`:''}${x.next?`。返事が来たら：${in1(x.next)}`:''}${x.link?' '+url(x.link,x.linkLabel):''}`));
   sec('まだ分からないこと',unknowns.filter(x=>!x[1].resolved).map(([,x])=>`- **${x.title}**：${in1(x.text)}${x.who?`（確認先：${x.who}${x.due?'、'+day(x.due)+'まで':''}）`:x.due?`（${day(x.due)}まで）`:''}${x.assumed&&x.assume?`。仮の答え「${in1(x.assume)}」で進めている`:`。次にすること：${in1(nextOf(x))}${x.assume?`。待てなければ、仮の答え「${in1(x.assume)}」で進められる`:''}`}`));
   sec('段取り',[
     ...plan.map(([,x])=>`- ${x.done?'[x]':'[ ]'} ${x.milestone?'◆節目 ':''}${x.name}：${x.milestone||x.start===x.end?day(x.start):day(x.start)+'〜'+day(x.end)}${[x.who,x.note,x.maybe?'見込み':''].filter(Boolean).map(s=>'、'+s).join('')}`)]);
   sec('決まったこと',fin.filter(t=>t[3][0]==='d').map(([,d])=>`- ${d.title} → **${arr(d.options).find(x=>x.id===d.choice)?.label||''}**${d.note?`（補足：${in1(d.note)}）`:''}`));
   sec('終わったこと',fin.filter(t=>t[3][0]==='t').map(([,d])=>`- [x] ${d.title}${d.reply?'：'+in1(d.reply):''}`));
+  sec('受け取った返事',waits.filter(x=>x[1].done).map(([,x])=>`- ${x.who}：${in1(x.what)}${x.reply?'：'+in1(x.reply):''}`));
   sec('まだClaudeが反映していない報告',inbox.filter(x=>x[1].state!=='done').map(([,x])=>'- '+in1(x.text)));
   arr(b.extras).forEach(x=>sec(x.t,[...(x.lead?[x.lead,'']:[]),...arr(x.rows).map(item)]));
   sec('作業記録',logs.map(x=>`- ${x.at}：${in1(x.text)}`));
@@ -870,6 +907,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){Object.key
   db.doc('board/main').onSnapshot(s=>{clearTimeout(slow);if(s.exists){board=s.data();paintBoard()}else $('headline').textContent=''},bad);
   db.collection('todos').onSnapshot(s=>{todos=list(s);loaded.add('t');paintTodos()},bad);
   db.collection('decisions').onSnapshot(s=>{decisions=list(s);loaded.add('d');paintTodos()},bad);
+  db.collection('waits').onSnapshot(s=>{waits=list(s);paintTodos()},bad);
   db.collection('unknowns').onSnapshot(s=>{unknowns=list(s);paintUnknowns();shutState()},bad);
   db.collection('plan').onSnapshot(s=>{plan=list(s);paintPlan()},bad);
   db.doc('log/main').onSnapshot(s=>{logs=s.exists?s.data().items||[]:[];const l=logs.slice().reverse().map(x=>el('li','',el('time','',x.at),el('span','',x.text)));$('log').replaceChildren(...l.slice(0,5));$('logOld').replaceChildren(...l.slice(5));$('logMore').hidden=l.length<=5},bad);

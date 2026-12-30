@@ -21,13 +21,13 @@ Artifactを扱うツールは、環境によって名前が違う。ここでは
 
 ## 読む
 
-`board`・`todos`・`decisions`・`unknowns`・`plan`・`log`・`inbox` の7つを、`db_list` に `as_file: true`、`limit: 1000` を付けて同時に読む。中身は会話に出ず、ファイルに保存される。そのフォルダを `--from` に、ファイル名を集まりごとに渡す。
+`board`・`todos`・`decisions`・`waits`・`unknowns`・`plan`・`log`・`inbox` の8つを、`db_list` に `as_file: true`、`limit: 1000` を付けて同時に読む。中身は会話に出ず、ファイルに保存される。そのフォルダを `--from` に、ファイル名を集まりごとに渡す。
 
 ```
-board.py pull 作業フォルダ --from フォルダ board=… todos=… decisions=… unknowns=… plan=… log=… inbox=…
+board.py pull 作業フォルダ --from フォルダ board=… todos=… decisions=… waits=… unknowns=… plan=… log=… inbox=…
 ```
 
-件数が0でファイルができなかったものは `unknowns=-` のように書く。7つそろわないと止まる。ファイルに保存できない環境では、読んだ文書を1行に1件（`{"id":…,"data":…,"version":…}`）の形で自分でファイルにして渡す。
+件数が0でファイルができなかったものは `unknowns=-` のように書く。8つそろわないと止まる。ファイルに保存できない環境では、読んだ文書を1行に1件（`{"id":…,"data":…,"version":…}`）の形で自分でファイルにして渡す。
 
 ## 添付を読む
 
@@ -42,7 +42,7 @@ board.py pull 作業フォルダ --from フォルダ board=… todos=… decisio
 
 1. `patch.json` を書き、`board.py apply 作業フォルダ` を動かす。
 2. 出てきた一覧を `files` に渡して書き込む（`db_write_files`）。「消す」が出たら、その `ops` を `db_write` に渡す。
-3. 版が違う（`version_mismatch`）と言われたら、何も書かれていない。本人が同時に操作している。7つを読み直し、`pull` に `--retry` を付ける。`patch.json` は残り、変わった所とあとから届いた内容が出る。必要なら `patch.json` を直して、もう一度 `apply` する。
+3. 版が違う（`version_mismatch`）と言われたら、何も書かれていない。本人が同時に操作している。8つを読み直し、`pull` に `--retry` を付ける。`patch.json` は残り、変わった所とあとから届いた内容が出る。必要なら `patch.json` を直して、もう一度 `apply` する。
 
 一覧を自分で書き換えたり、`db_write` に本文を手で書いたりしない。点検を通らず、本人の選択を消したり、文字が化けたりするためだ。直すのはデータだけで、HTMLは触らない。
 
@@ -56,6 +56,7 @@ board.py pull 作業フォルダ --from フォルダ board=… todos=… decisio
 
 1. いまの宣言を読み（`read_declaration`）、いまの版の宣言に入れ替える（`declare_capabilities`）。いまの版の宣言は `{"comments": {}, "downloads": true, "assets": {}, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}`。
 2. `assets/board.html` を作業フォルダに写し、`<title>` の中だけをいまのボードの題に変えて、同じArtifactに出す（`publish_files`）。
+3. 「読む」のとおりに `pull` し、`patch.json` を変えずに `apply` して、出てきた一覧があれば書き込む。前の版の `waits` が1件ずつに分かれ、「返事が来た」を押せるようになる。分かれた `waits/w01` などに `next` を足す。
 
 ## 届かないとき
 
