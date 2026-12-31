@@ -37,12 +37,18 @@ jobs:
       - name: タグとリリースを作る
         run: |
           v=$(cat VERSION)
-          if git ls-remote --exit-code --tags origin "refs/tags/v$v"; then
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$v" --silent; then
             echo "v$v は出したので、何もしない"
             exit 0
           fi
+          # 前の回が途中で失敗し、タグだけ残っていることがある。そのときはタグの中身で出す
+          src=HEAD
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v"; then
+            git fetch --depth=1 origin "refs/tags/v$v:refs/tags/v$v"
+            src="v$v"
+          fi
           awk -v h="## $v" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          git archive --prefix=suguyaru/ -o "$RUNNER_TEMP/suguyaru-$v.zip" HEAD
+          git archive --prefix=suguyaru/ -o "$RUNNER_TEMP/suguyaru-$v.zip" "$src"
           files=("$RUNNER_TEMP/suguyaru-$v.zip")
           # メジャーかマイナーを上げたとき（末尾が0）は、ロゴと番号の画像を先頭に載せる
           if [ "${v##*.}" = 0 ]; then
